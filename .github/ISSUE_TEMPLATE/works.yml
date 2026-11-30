@@ -1,0 +1,59 @@
+name: 实测可用机型 / Works on My TV
+description: BB Cast 在你的电视或盒子上运行正常，勾选可用项给同型号用户参考 / Report a working TV or box
+title: "[实测] "
+labels: ["works"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢分享实测结果！这些记录会汇总到已验证机型清单，方便同型号用户在安装前参考。如果某项功能异常，请改用「问题与兼容反馈」单独开帖。
+        Thanks for sharing! Working reports help build the verified devices list for other users. Please report any broken features separately using the Bug form.
+
+  - type: input
+    id: model
+    attributes:
+      label: 电视或盒子品牌型号 / Brand and model
+      description: 包装盒或「设置 → 关于」里的型号（可注明国行/港版/国际版）/ Model name as on the box or in Settings → About
+      placeholder: Sony XR-65X90L 国行 / TCL 75Q10K / Apple TV 旁路由盒子等
+    validations:
+      required: true
+
+  - type: dropdown
+    id: android
+    attributes:
+      label: 电视系统版本 / Android TV version
+      options:
+        - Android 9
+        - Android 10
+        - Android 11
+        - Android 12
+        - Android 13
+        - Android 14+
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: works
+    attributes:
+      label: 实测正常的功能（只勾实际试过且正常的）/ Tested & working features
+      options:
+        - label: 手机扫码 / 电脑输入电视地址打开网页 / QR scan & desktop browser connection
+        - label: 推送安装 APK（电视确认接收 → 系统确认安装）/ APK push & install
+        - label: 手机远程打字（中文/多语言/长网址同步上屏）/ Remote typing from phone
+        - label: 电视端内置拼音与英文键盘 / Built-in TV keyboard
+        - label: 标准遥控模式 / Standard remote mode
+        - label: 增强 · 索尼 IP 控制（仅索尼电视）/ Enhanced · Sony IP control (Sony only)
+        - label: 增强 · 本机 ADB 遥控 / Enhanced · Local ADB remote
+        - label: 网页端定时刷新截图（Android 11+ 且开启无障碍）/ Timed TV screenshots (Android 11+)
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: 这台电视的安装或设置小贴士（可选）/ Setup tips for this TV (optional)
+      description: 比如该机型在哪里打开「未知来源安装」「USB 调试」或关闭 Play 保护扫描，能帮同款电视用户少走弯路 / Any model-specific menu paths that helped you set it up
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断文件 bbcast-diag.json（可选）/ Diagnostics file (optional)
+      description: 愿意附上网页「导出诊断」下载的 bbcast-diag.json 更好，便于核对该机型的系统属性（已自动脱敏）/ Optional privacy-scrubbed bbcast-diag.json

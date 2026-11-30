@@ -1,0 +1,9 @@
+{
+  "name": "bb-cast-tools",
+  "private": true,
+  "description": "BB Cast 的模拟器测试脚本，见 README“测试”",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

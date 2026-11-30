@@ -1,0 +1,97 @@
+name: 问题与兼容反馈 / Bug & Compatibility Report
+description: 装不上、连不上、功能异常或某款电视/盒子不兼容 / Install, connection, feature issues, or TV compatibility quirks
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先在 [Issues](https://github.com/imbbbbb/bb-cast/issues?q=is%3Aissue) 搜索一下，已有相同问题直接在原帖补充即可。
+        导出的 `bbcast-diag.json` 已自动隐去电视名、Wi-Fi 名、设备名、IP 后两段及各类密钥，可直接公开上传。
+
+        Search [existing issues](https://github.com/imbbbbb/bb-cast/issues?q=is%3Aissue) first and comment there if yours is already reported.
+        Exported `bbcast-diag.json` files automatically scrub TV names, Wi-Fi names, device names, the last two IPv4 parts, and keys.
+
+  - type: input
+    id: model
+    attributes:
+      label: 电视品牌与型号 / TV brand and model
+      description: 包装盒、购买页或电视「设置 → 关于」里的具体型号 / Retail model name on the box or in TV Settings → About
+      placeholder: Sony XR-65X90L / TCL 75Q10K / 小米电视 S Pro 65 / Chromecast 4K
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题出在哪一块 / Which part
+      options:
+        - 安装与升级（装不上、Play 保护机制拦截、在线更新）/ Install & update
+        - 首次设置（默认输入法、无障碍服务打不开或被系统关闭）/ Initial setup (IME & Accessibility)
+        - 扫码与网页连接（打不开网页、60 秒授权弹窗）/ QR scan & web connection
+        - 推送安装 APK（上传中断、电视未弹确认框、安装失败）/ APK push & install
+        - 远程输入与电视键盘（手机打字不同步、内置拼音/英文键盘）/ Remote typing & TV keyboard
+        - 遥控按键与定时截图（部分界面按键无效、截图黑屏或报错）/ Remote keys & timed screenshots
+        - 多台电视发现或其他 / Multi-TV discovery or other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: 手机或电脑访问端（可多选）/ Phone or computer client
+      multiple: true
+      options:
+        - iPhone / iPad (Safari)
+        - iPhone / iPad (Chrome 或其他浏览器 / Other browser)
+        - Android 手机或平板浏览器 / Android browser
+        - Mac 浏览器 / macOS browser
+        - Windows 浏览器 / Windows browser
+        - 仅电视端操作（尚未连上网页）/ TV only (haven't connected web page yet)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: env
+    attributes:
+      label: 电视环境快选（直接勾选知道的项）/ Quick TV environment check
+      description: 诊断文件里会自动记录精确版本与模式；这里顺手勾一下便于快速分流（装不上 APK 无法导出诊断时请务必勾选系统版本）/ Exact values are included in bbcast-diag.json; tick what applies for quick triage
+      options:
+        - label: 标准遥控模式 / Standard remote mode
+        - label: 增强 · 索尼 IP 控制 / Enhanced · Sony IP control
+        - label: 增强 · 本机 ADB 调试 / Enhanced · Local ADB
+        - label: Android 9 – 10
+        - label: Android 11 – 12
+        - label: Android 13 – 14+
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 怎么操作的、看到了什么提示或异常；可直接把截图或手机拍电视屏幕的照片拖进此框上传 / Steps taken and what you saw; drag screenshots or phone photos right into this box
+      placeholder: |
+        1. 在电视上打开……
+        2. 手机上点击……
+        3. 实际提示 / 现象：
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 上传诊断文件 bbcast-diag.json（必填）/ Upload bbcast-diag.json (required)
+      description: |
+        • 能打开网页：在手机或电脑网页最底部点「导出诊断 / Export diagnostics」，把下载的 `bbcast-diag.json` 拖入或点击输入框下方按钮上传（手机若不便传文件，可打开该文件全选复制粘贴进来）。
+        • 装不上 APK 或打不开网页：请用手机拍下电视上的 BB Cast「自检」页面或系统报错画面，直接把照片上传到此框。
+        • Web page works: click "Export diagnostics" at the bottom of the web page and attach `bbcast-diag.json` here (or paste its contents).
+        • Can't install or can't open web page: upload a photo of BB Cast's Self-check screen on TV or the error message here.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认 / Before submitting
+      options:
+        - label: 我已确认安装的是最新 Release 版本，并搜过现有 Issues 没有重复问题 / I am on the latest Release and searched existing issues
+          required: true

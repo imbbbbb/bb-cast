@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安装步骤与常见问题 / Setup Guide & FAQ
+    url: https://imbbbbb.github.io/bb-cast/#install
+    about: Play 保护机制拦截解决、首次五步设置与三种遥控模式说明 / Bypassing Play Protect, initial setup steps, and remote modes
+  - name: 安全漏洞私密报告 / Report a Security Vulnerability
+    url: https://github.com/imbbbbb/bb-cast/security/advisories/new
+    about: 请勿在公开 Issue 中披露安全问题，点此私密提交 / Please report security vulnerabilities privately here
+  - name: Telegram 频道与交流 / Telegram Channel
+    url: https://t.me/me888888888888
+    about: 版本更新通知与日常使用交流 / Release announcements and community discussion

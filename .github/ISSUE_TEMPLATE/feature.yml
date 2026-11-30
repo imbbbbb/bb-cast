@@ -1,0 +1,46 @@
+name: 功能建议 / Feature Request
+description: 希望增加什么功能，或改进现有交互体验 / Suggest a new feature or UX improvement
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先在 [功能建议列表](https://github.com/imbbbbb/bb-cast/issues?q=is%3Aissue+label%3Aenhancement) 搜索，已有相同建议直接点 👍 并在原帖补充你的使用场景即可。
+        Search [existing feature requests](https://github.com/imbbbbb/bb-cast/issues?q=is%3Aissue+label%3Aenhancement) first; adding a 👍 and your use case there helps more than opening a duplicate.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望增加或改进什么 / What you'd like
+      description: 一两句话说清核心想法 / Describe the feature or improvement concisely
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 什么场景下需要它 / Why & use case
+      description: 平时在电视上怎么操作遇到不便，现在是怎么将就解决的 / When you need this on your TV and how you work around it today
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: 你的电视型号（可选）/ Your TV model (optional)
+      placeholder: Sony XR-65X90L / Android 12
+
+  - type: textarea
+    id: refs
+    attributes:
+      label: 参考做法或草图（可选）/ References or mockups (optional)
+      description: 其他应用里类似的交互或截图，可直接拖进来 / Similar examples or screenshots; drag images here
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认 / Before submitting
+      options:
+        - label: 我已搜索过现有 Issues，确认没有重复建议 / I searched existing issues and found no duplicate
+          required: true

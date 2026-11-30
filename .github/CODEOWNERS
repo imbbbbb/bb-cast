@@ -1,0 +1,8 @@
+# CODEOWNERS — 谁负责 Review 哪些文件 / Who reviews which files
+# 格式 / Format：路径 / path @负责人 / @owner
+
+* @imbbbbb
+/LICENSE @imbbbbb
+/LICENSING.md @imbbbbb
+/CLA.md @imbbbbb
+/docs/ @imbbbbb

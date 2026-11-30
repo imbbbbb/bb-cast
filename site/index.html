@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>BB Cast — Android TV 局域网推送安装、远程输入与网页遥控</title>
+<meta name="description" content="电视先装 BB Cast，手机和电脑与电视连同一局域网。手机扫电视二维码，电脑在浏览器输入电视地址，即可推送安装 APK、远程输入中文与遥控电视。">
+<link rel="canonical" href="https://imbbbbb.github.io/bb-cast/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BB Cast">
+<meta property="og:title" content="BB Cast — Android TV 局域网推送安装、远程输入与网页遥控">
+<meta property="og:description" content="电视装一次，手机扫码、电脑输入电视地址即连：两步确认推送安装 APK、手机同步打字输入中文、网页遥控与定时刷新截图。源码可见，非商业免费。">
+<meta property="og:url" content="https://imbbbbb.github.io/bb-cast/">
+<meta property="og:image" content="https://imbbbbb.github.io/bb-cast/img/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BB Cast — Android TV 局域网助手">
+<meta name="twitter:description" content="手机扫码、电脑输入电视地址即连：局域网推送安装 APK、远程输入中文与自适应网页遥控。">
+<meta name="twitter:image" content="https://imbbbbb.github.io/bb-cast/img/og-card.jpg">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="./">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="stylesheet" href="style.css">
+<script>
+  try {
+    var saved = localStorage.getItem('bbcast-site-lang');
+    if (saved === 'en' || (!saved && !/^zh/i.test(navigator.language || ''))) {
+      location.replace('en/' + location.hash);
+    }
+  } catch (e) {}
+  window.BB_T = {
+    copied: '已复制',
+    scenes: {
+      remote: '手机扫码或电脑输入电视地址即可遥控，并支持定时刷新截图（需 Android 11 及以上并开启无障碍服务）',
+      push: '手机选文件或电脑拖入 APK，电视上先确认接收、传输完成后再确认安装',
+      input: '电视点开输入框，手机网页自动切到输入页，打出的文字同步到电视输入框'
+    }
+  };
+</script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top">
+      <img src="img/icon.png" alt="BB Cast" width="24" height="24">
+      <span>BB Cast</span>
+    </a>
+    <div class="nav-right">
+      <div class="nav-links">
+        <a href="#features">功能</a>
+        <a href="#modes">遥控方式</a>
+        <a href="#install">安装步骤</a>
+        <a href="#faq">常见问题</a>
+        <a class="star-badge" href="https://github.com/imbbbbb/bb-cast" target="_blank" rel="noopener">GitHub <span id="ghStars"></span></a>
+      </div>
+      <div class="nav-actions">
+        <a class="lang-link" href="en/" data-set-lang="en">English</a>
+        <a class="btn btn-sm" href="#install">下载 APK</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="eyebrow">源码可见 · 非商业免费 · 核心功能在局域网内运行</div>
+    <h1>BB Cast</h1>
+    <p class="lede">电视先装 BB Cast，手机和电脑与电视连同一局域网。<strong>手机扫电视上的二维码，电脑可在浏览器输入电视地址</strong>，不用安装手机或电脑端软件，就能推送安装 APK、远程打字和<span class="nw">遥控电视。</span></p>
+    <p class="hero-subnote">推送、输入和遥控都在局域网内完成；检查和下载新版本需要联网（可在设置中<span class="nw">关闭）。</span></p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="https://github.com/imbbbbb/bb-cast/releases/latest" data-dl-apk>下载 APK<span id="heroDlVer"> · v1.0.0</span></a>
+      <a class="btn btn-ghost" href="https://github.com/imbbbbb/bb-cast" target="_blank" rel="noopener">在 GitHub 查看 ›</a>
+    </div>
+    <p class="hero-pp-tip">带 Google 服务的设备安装被拦截？<a href="#faq-play-protect">查看 Play Protect 放行方法 ›</a></p>
+
+    <div class="scene-bar" role="tablist" aria-label="场景切换">
+      <button class="scene-btn active" type="button" data-scene="remote">网页遥控与截图</button>
+      <button class="scene-btn" type="button" data-scene="push">推送安装 APK</button>
+      <button class="scene-btn" type="button" data-scene="input">手机远程打字</button>
+    </div>
+
+    <div class="stage reveal">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="tv-wrap">
+        <div class="tv-screen">
+          <img class="active" data-for="remote" src="img/tv-home.jpg" alt="BB Cast 电视主界面" width="1600" height="900">
+          <img data-for="push" src="img/tv-push.jpg" alt="BB Cast 电视端接收 APK 确认弹窗" width="1600" height="900">
+          <img data-for="input" src="img/tv-ime.jpg" alt="BB Cast 电视端拼音输入键盘" width="1600" height="900">
+        </div>
+        <div class="tv-stand" aria-hidden="true"></div>
+      </div>
+      <div class="phone-float">
+        <div class="phone-screen">
+          <img class="active" data-for="remote" src="img/phone-remote.jpg" alt="手机网页遥控与电视截图" width="813" height="1384">
+          <img data-for="push" src="img/phone-upload.jpg" alt="手机网页推送安装记录" width="813" height="1384">
+          <img data-for="input" src="img/phone-input.jpg" alt="手机网页远程中文输入" width="813" height="1384">
+        </div>
+      </div>
+    </div>
+    <p class="scene-caption" id="sceneCaption">手机扫码或电脑输入电视地址即可遥控，并支持定时刷新截图（需 Android 11 及以上并开启无障碍服务）</p>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">核心功能</span>
+      <h2>省去 U 盘来回插拔，告别遥控器<span class="nw">按字母。</span></h2>
+      <p>电视上安装一次，家里的 iPhone、安卓手机、Mac 和 Windows 用浏览器就能连接。</p>
+    </div>
+
+    <div class="features">
+      <div class="feature reveal">
+        <div class="shot-card">
+          <img src="img/tv-push.jpg" alt="电视端接收 APK 确认弹窗" width="1600" height="900" loading="lazy">
+        </div>
+        <div class="copy-col">
+          <span class="tag-kicker">推送安装</span>
+          <h3>先确认接收，再确认<span class="nw">安装。</span></h3>
+          <p>手机选文件，或者把 APK 直接拖进电脑浏览器窗口，支持一次选择多个安装包。</p>
+          <ul>
+            <li>两步确认：电视先弹出接收确认框，允许后才开始局域网传输；传完再弹出系统安装确认框，点安装才真正装入</li>
+            <li>明确提示失败原因：版本更旧、签名冲突、存储空间不足或被 Play Protect 拦截</li>
+            <li>装好的应用可在网页记录或电视主界面直接点「打开」</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature flip reveal">
+        <div class="shot-card">
+          <img src="img/tv-ime.jpg" alt="BB Cast 拼音与扫码输入键盘" width="1600" height="900" loading="lazy">
+        </div>
+        <div class="copy-col">
+          <span class="tag-kicker">远程输入</span>
+          <h3>电视点开输入框，手机直接<span class="nw">打字。</span></h3>
+          <p>在电视上点开系统输入框时，已连接的手机网页会自动切到「输入」页。用你习惯的手机输入法打简体、繁体、英文、日韩文或网址，文字同步进入电视输入框。</p>
+          <ul>
+            <li>电视端内置拼音、英文和符号键盘，遥控器方向键和触屏都能点击选词</li>
+            <li>遇到密码框自动切换为英文，且不读取、不保存密码内容</li>
+            <li>按键盘上的地球键可随时切回系统原有键盘使用语音输入</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature reveal">
+        <div class="shot-card">
+          <img src="img/desk-remote.jpg" alt="电脑端双栏网页遥控与电视截图" width="1600" height="1000" loading="lazy">
+        </div>
+        <div class="copy-col">
+          <span class="tag-kicker">网页遥控与截图</span>
+          <h3>手机单手操作，电脑键盘<span class="nw">遥控。</span></h3>
+          <p>同一个局域网网页自适应手机竖屏与电脑宽屏，方向键和音量键支持按住连发。</p>
+          <ul>
+            <li>遥控页支持定时刷新截图（进入页面自动截取、点击画面随时刷新，需 Android 11 及以上并开启无障碍服务）</li>
+            <li>电脑浏览器支持直接用键盘方向键、回车、Esc 和空格操控电视</li>
+            <li>自动发现同一局域网内的其他电视，在网页上点一下就能切换</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="feature flip reveal">
+        <div class="shot-card">
+          <img src="img/tv-check.jpg" alt="电视功能自检与诊断导出" width="1600" height="900" loading="lazy">
+        </div>
+        <div class="copy-col">
+          <span class="tag-kicker">功能自检与隐私</span>
+          <h3>哪项没开一目了然，导出诊断自动<span class="nw">去隐私。</span></h3>
+          <p>电视自检页清楚列出每项功能能不能用、差哪一步设置，选中即可跳去对应的系统设置页修复。</p>
+          <ul>
+            <li>导出的诊断文件自动隐去电视名、Wi-Fi 名、设备名与局域网 IP 后两段</li>
+            <li>设备令牌、配对码与索尼 IP 控制密钥不会写入日志或诊断文件</li>
+            <li>提供 5 种界面语言（简中、繁中、English、日本語、한국어），电视端与网页端各自跟随所在设备语言</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="modes">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="kicker">遥控方式</span>
+      <h2>三种遥控方式，按电视型号<span class="nw">选择。</span></h2>
+      <p>完成基础设置即可用标准模式；增强模式可操控更多播放器和<span class="nw">系统界面。</span>增强模式连不上时会提示具体原因，不会私自切回<span class="nw">标准模式。</span></p>
+    </div>
+
+    <div class="grid3 reveal">
+      <div class="tile">
+        <span class="tile-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="9" r="2.5"/><path d="M9 16h6"/></svg>
+        </span>
+        <h4>标准模式</h4>
+        <span class="badge-sub">完成基础设置即可用</span>
+        <p>完成首次设置中的默认输入法与无障碍服务即可使用，无需开启开发者选项。适用于桌面、常规应用和系统设置；遇到不响应的界面时网页会主动提示。</p>
+      </div>
+
+      <div class="tile">
+        <span class="tile-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </span>
+        <h4>增强 · 索尼 IP 控制</h4>
+        <span class="badge-sub">索尼电视推荐 · 可操控更多播放器和系统界面</span>
+        <p>通过索尼电视自带的局域网 IP 控制接口发送按键，可操控更多视频播放器和系统弹窗。无需打开“远程启动”，不影响电视待机功耗。</p>
+      </div>
+
+      <div class="tile">
+        <span class="tile-ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </span>
+        <h4>增强 · 本机 ADB 调试</h4>
+        <span class="badge-sub">各品牌通用 · 可操控更多播放器和系统界面</span>
+        <p>连接电视本机 <code>5555</code> 调试端口发送按键，可操控更多播放器和系统界面；还能一键设置输入法，并在应用被强行停止后自动恢复无障碍服务。</p>
+      </div>
+    </div>
+
+    <div class="chips reveal">
+      <span class="chip"><b>系统要求</b> Android 9.0 及以上</span>
+      <span class="chip"><b>芯片架构</b> 64 位与 32 位 ARM</span>
+      <span class="chip"><b>索尼电视</b> 原生 IP 控制支持</span>
+      <span class="chip"><b>Android TV / Google TV</b> 电视与盒子通用</span>
+      <span class="chip"><b>小屏与触屏</b> 自动缩放与触摸打字</span>
+      <span class="chip"><b>5 种界面语言</b> 简 · 繁 · EN · 日 · 韩</span>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap narrow">
+    <div class="head reveal">
+      <span class="kicker">安装步骤</span>
+      <h2>三步连上电视，后续升级点一下<span class="nw">就行。</span></h2>
+      <p>安装到电视 → 完成首次设置 → 连接手机或电脑。</p>
+    </div>
+
+    <div class="steps">
+      <div class="step-card reveal">
+        <div class="step-head">
+          <span class="step-num">1</span>
+          <h3>安装到电视</h3>
+        </div>
+        <p>下载 APK 拷进 U 盘（或通过电视文件管理器 / 局域网共享）安装到电视上。以后发布新版本时，打开 BB Cast 主界面点「更新」即可在线下载并校验升级（联网仅用于检查和下载更新）。</p>
+        <div class="dl-box">
+          <div class="dl-meta">
+            <div class="dl-title">
+              <span>BB Cast 正式签名版</span>
+              <span class="dl-ver" id="relVer">v1.0.0</span>
+            </div>
+            <div class="dl-sub" id="relMeta">bb-cast-1.0.0.apk · Android 9+ (arm64-v8a / armeabi-v7a)</div>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/imbbbbb/bb-cast/releases/latest" data-dl-apk>下载 APK</a>
+        </div>
+        <div class="pp-notice">
+          <span><strong>安装拦截提示：</strong>带 Google 服务的电视或盒子若提示“被 Google Play 保护机制拦截”，需先关闭扫描再安装。</span>
+          <a href="#faq-play-protect">查看解决步骤 ›</a>
+        </div>
+        <div class="sha-row" id="shaRow" hidden>
+          <span id="shaVal"></span>
+          <button class="copy-btn" type="button" data-copy="shaVal">复制 SHA-256</button>
+        </div>
+      </div>
+
+      <div class="step-card reveal">
+        <div class="step-head">
+          <span class="step-num">2</span>
+          <h3>完成首次设置</h3>
+        </div>
+        <p>首次打开 BB Cast 会进入五步引导，每一步都有按钮直接打开对应系统设置，设好自动打勾：</p>
+        <div class="guide-pills">
+          <div class="guide-pill">
+            <small>第 1 步</small>
+            <b>设为默认输入法</b>
+            <span>远程输入、电视键盘与标准方向键需要</span>
+          </div>
+          <div class="guide-pill">
+            <small>第 2 步</small>
+            <b>开启无障碍服务</b>
+            <span>弹窗确认、返回/主页键与截图需要</span>
+          </div>
+          <div class="guide-pill">
+            <small>第 3 步</small>
+            <b>允许安装应用</b>
+            <span>安装推送过来的 APK 需要</span>
+          </div>
+          <div class="guide-pill">
+            <small>第 4 步</small>
+            <b>读取 Wi-Fi 名称</b>
+            <span>仅在主界面显示网络名（可跳过）</span>
+          </div>
+          <div class="guide-pill">
+            <small>第 5 步</small>
+            <b>选择遥控方式</b>
+            <span>标准模式或开启增强模式</span>
+          </div>
+        </div>
+
+        <div class="sub-block">
+          <p class="sub-label">第 5 步遥控方式配置方法（之后也可在「设置 › 遥控方式」随时切换）：</p>
+          <div class="tabs" data-tabs="rmode">
+            <button class="tab-btn active" type="button" data-tab="std">标准模式（完成基础设置即可用）</button>
+            <button class="tab-btn" type="button" data-tab="sony">索尼电视（增强 · IP 控制）</button>
+            <button class="tab-btn" type="button" data-tab="adb">各品牌通用（增强 · ADB 调试）</button>
+          </div>
+
+          <div class="tab-pane active" data-pane-group="rmode" data-pane="std">
+            <ol>
+              <li>完成上面第 1 步「设为默认输入法」和第 2 步「开启无障碍服务」后，直接选「<strong>标准</strong>」即可使用，不用开启开发者选项。</li>
+              <li>桌面、系统设置和大多数应用均可正常遥控；如果遇到个别播放器或系统弹窗不响应方向键，再切换到增强模式即可。</li>
+            </ol>
+          </div>
+
+          <div class="tab-pane" data-pane-group="rmode" data-pane="sony">
+            <ol>
+              <li>打开索尼电视 <strong>设置 › 网络和互联网 › 远程设备设置</strong>，开启「<strong>远程控制</strong>」。</li>
+              <li>进入 <strong>设置 › 网络和互联网 › 家庭网络设置 › IP 控制</strong>：认证选「<strong>普通和预共享密钥</strong>」，再自己设一串预共享密钥（如 <code>1234</code>）。</li>
+              <li>回到 <strong>BB Cast 设置 › IP 控制</strong>，填入同一串密钥，按「<strong>保存并连接</strong>」。</li>
+            </ol>
+            <p class="tab-note">提示：不需要打开“远程启动”，保持关闭可节省待机电量。</p>
+          </div>
+
+          <div class="tab-pane" data-pane-group="rmode" data-pane="adb">
+            <ol>
+              <li>打开电视 <strong>设置 › 关于</strong>，找到「<strong>版本号</strong>」连按 7 次开启开发者选项。</li>
+              <li>进入 <strong>开发者选项</strong>，打开「<strong>USB 调试</strong>」（部分设备叫 ADB 调试）。</li>
+              <li>回到 <strong>BB Cast 设置 › 遥控方式 › 增强 › ADB 调试</strong>，电视弹出授权框时勾选「<strong>始终允许</strong>」并点允许。</li>
+            </ol>
+            <p class="tab-note">提示：不支持 Android 11+ 需要配对码的“无线调试”；手机或平板默认不开 5555 端口，需先用电脑执行一次 <code>adb tcpip 5555</code>。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card reveal">
+        <div class="step-head">
+          <span class="step-num">3</span>
+          <h3>连接手机或电脑</h3>
+        </div>
+        <p>确认手机或电脑与电视连接在<strong>同一个局域网</strong>（同一个路由器下，关闭访客网络隔离与手机 VPN）：</p>
+        <div class="conn-grid">
+          <div class="conn-box">
+            <h4>手机连接：扫二维码</h4>
+            <p>用手机相机或浏览器扫电视主界面上的二维码，直接进入网页即可使用，无需再次手动确认。</p>
+          </div>
+          <div class="conn-box">
+            <h4>电脑连接：输入电视地址</h4>
+            <p>在电脑浏览器地址栏输入电视主界面显示的地址（例如 <code>http://192.168.1.x:6688</code>），首次访问在电视弹窗点一次「允许」即记住设备。</p>
+          </div>
+        </div>
+        <p class="step-foot">手机或电脑打不开网页？<a href="#faq-cant-open">查看网络连接排查步骤 ›</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="faq">
+  <div class="wrap narrow">
+    <div class="head reveal">
+      <span class="kicker">答疑与排障</span>
+      <h2>常见问题</h2>
+    </div>
+
+    <div class="faq-list reveal">
+      <details id="faq-play-protect">
+        <summary>
+          <span>安装或升级时提示“被 Google Play 保护机制拦截（Harmful app blocked）”怎么办？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <p>带 Google 服务的设备（Google TV、Chromecast、Nvidia Shield 等）上，Play 保护机制目前把支持安装推送 APK、使用无障碍服务与本机 ADB 的 BB Cast 判为有害应用并拦截。BB Cast 安装任何应用都必须先在电视上确认接收、再在系统弹窗确认安装，全部源码在本仓库公开可查。不带 Google 服务的电视不受影响。</p>
+          <p>如果你信任 BB Cast，可以在安装前关闭扫描：</p>
+          <ul>
+            <li><strong>Android TV（安卓 11 及以上）</strong>：打开 Google Play 商店 › 菜单 › Play Protect › 设置，关闭「使用 Play 保护机制扫描应用」。</li>
+            <li><strong>Android TV（安卓 10 及以下）</strong>：设置 › 应用 › 安全与限制，关闭「验证应用」。</li>
+            <li><strong>Google TV</strong>：设置 › 隐私 › 安全，关闭「使用 Play 保护机制扫描应用」（不同机型路径可能略有差异）。</li>
+          </ul>
+          <p>注意：装好后如果重新开启扫描，Play 保护机制仍可能停用 BB Cast；关闭扫描则会降低整台电视对其他应用的防护，请自行权衡。</p>
+        </div>
+      </details>
+
+      <details id="faq-cant-open">
+        <summary>
+          <span>手机扫二维码或电脑输入地址打不开网页怎么办？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <ul>
+            <li>确认手机、电脑和电视连在<strong>同一个路由器</strong>下的局域网，不要连访客 Wi-Fi；</li>
+            <li>在路由器后台关闭「<strong>AP 隔离 / 客户端隔离</strong>」；</li>
+            <li>关闭手机或电脑上的 <strong>VPN 和代理软件</strong>；</li>
+            <li>核对浏览器地址栏和电视主界面显示的 <code>http://电视IP:6688</code> 一致。</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span>为什么在个别视频应用的搜索页里，手机一直显示“电视上还没有打开输入框”？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <p>部分视频应用使用自己画的字母键盘，不调用安卓系统输入法，远程输入对这类界面无效。此时请用电视遥控器或网页「遥控」页的方向键选字。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span>BB Cast 哪些功能走局域网，哪些情况会联网？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <p>核心功能（推送安装 APK、远程输入、网页遥控、刷新电视截图、自动发现同一局域网内的其他电视）均在你的局域网内运行，不经过外部服务器。</p>
+          <p>只有检查和下载新版本需要联网：每次打开 BB Cast 主界面时，会向 GitHub Releases 读取一次 <code>latest.json</code>（不发送任何设备信息，也不在后台定时检查）。你可以在电视「<strong>设置 › 关于</strong>」里关闭「自动检查新版本」，关闭后完全不访问外网。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span>为什么清理电视后台或点“强行停止”后，推送不弹确认、返回键也没反应了？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <p>在系统设置里「强行停止」BB Cast 或用清理软件杀后台后，安卓系统会自动关闭它的无障碍服务（部分电视还会换掉默认输入法）。请不要强行停止 BB Cast 或将它放进清理名单。</p>
+          <p>如果开启了 USB 调试并授权过 BB Cast，重新打开 BB Cast 时它会自动恢复无障碍服务；否则主界面顶部会提示你去重新开启。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span>可以商用或预装到对外出售的设备、酒店电视里吗？</span>
+          <span class="faq-plus">+</span>
+        </summary>
+        <div class="faq-body">
+          <p>BB Cast 采用 <strong>PolyForm Noncommercial License 1.0.0</strong> 许可发布：个人使用、学习研究及非商业机构免费；任何商业用途（包括公司内部使用、酒店/门店批量部署、预装在出售的设备里或转售）均需另行取得商业授权，请通过 Telegram <a href="https://t.me/me888888888888" target="_blank" rel="noopener">t.me/me888888888888</a> 联系作者。</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-in">
+    <div class="foot-copy">
+      <p><strong>BB Cast</strong> · 采用 <a href="https://github.com/imbbbbb/bb-cast/blob/main/LICENSE" target="_blank" rel="noopener">PolyForm Noncommercial 1.0.0</a> 许可发布（源码可见 · 非商业免费 · <span class="nw"><a href="https://github.com/imbbbbb/bb-cast/blob/main/LICENSING.md" target="_blank" rel="noopener">商业使用需另行授权</a>）。</span></p>
+      <p>应用图标与横幅为作者频道头像，保留所有权利。Android TV、Google TV、Sony BRAVIA 等名称与商标归各自<span class="nw">所有者所有。</span></p>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/imbbbbb/bb-cast" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/imbbbbb/bb-cast/releases/latest" data-dl-apk>下载 APK</a>
+      <a href="https://github.com/imbbbbb/bb-cast/issues" target="_blank" rel="noopener">问题反馈</a>
+      <a href="https://t.me/me888888888888" target="_blank" rel="noopener">联系作者</a>
+      <a href="en/" data-set-lang="en">English</a>
+    </div>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
