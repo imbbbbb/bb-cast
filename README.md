@@ -24,12 +24,12 @@ Current version: `1.1.0`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8
 
 ## Install
 
-1. Download the latest APK from [GitHub Releases](https://github.com/imbbbbb/bb-cast/releases) or the [website](https://imbbbbb.github.io/bb-cast/), copy it to a USB drive, and install it with a file manager on the TV (the first time, Android asks you to allow installing unknown apps).
+1. Download the latest APK from the [website](https://imbbbbb.github.io/bb-cast/) (hosted directly on the site) or [GitHub Releases](https://github.com/imbbbbb/bb-cast/releases), copy it to a USB drive, and install it with a file manager on the TV (the first time, Android asks you to allow installing unknown apps).
 2. To update later: when a new version is available, the top of the BB Cast home screen shows "New version x.y.z · Update"; press Update (see below). You can also push the new APK from the web page's Upload tab. After updating, the service restarts by itself, the web page reconnects, and your settings and history are kept.
 
 ### Online updates
 
-- BB Cast checks once each time it opens: it reads `latest.json` from GitHub Releases (a plain GET request with no device information) and shows a notice on the home screen if there is a new version. It never checks in the background.
+- BB Cast checks once each time it opens: it reads `latest.json` from the project site (falling back to GitHub Releases; a plain GET request with no device information) and shows a notice on the home screen if there is a new version. It never checks in the background.
 - After you press Update, BB Cast downloads the APK and checks its size, SHA-256, package name and version. Only if everything matches does it hand the APK to Android, which shows its install prompt. Android refuses APKs signed with a different key.
 - Settings › About: see the current status, check manually, and turn "Auto-check" on or off (on by default). With it off, BB Cast never goes online; manual checks still work.
 - If a check fails (no internet, GitHub unreachable), BB Cast doesn't bother you and only notes it in the diagnostics log; a manual check shows the reason.

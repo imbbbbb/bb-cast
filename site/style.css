@@ -729,6 +729,18 @@ section.alt {
   font-variant-numeric: tabular-nums;
 }
 
+.dl-alt {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+.dl-alt a {
+  color: var(--accent-2);
+  font-weight: 500;
+}
+
 .pp-notice {
   margin-top: 12px;
   background: rgba(255, 159, 10, 0.08);

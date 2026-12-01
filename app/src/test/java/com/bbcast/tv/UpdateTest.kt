@@ -57,4 +57,26 @@ class UpdateTest {
         // “abc”的 SHA-256 是标准测试向量
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Update.sha256(f))
     }
+
+    @Test
+    fun resolvesRelativeApkUrlAndFallsBackAcrossSources() {
+        val urls = Update.sources("https://a.example.com/bb-cast/dl/latest.json, https://b.example.com/releases/latest.json")
+        assertEquals(listOf("https://a.example.com/bb-cast/dl/latest.json", "https://b.example.com/releases/latest.json"), urls)
+
+        // 首源正常返回相对文件名时，解析成同源完整地址，并保留备选源
+        val primary = Update.fetchLatest(urls) { u ->
+            assertEquals("https://a.example.com/bb-cast/dl/latest.json", u)
+            """{"versionCode": 32, "versionName": "1.1.0", "url": "bb-cast-1.1.0.apk", "size": 100, "sha256": "aa"}"""
+        }
+        assertEquals("https://a.example.com/bb-cast/dl/bb-cast-1.1.0.apk", primary.url)
+        assertEquals(listOf("https://b.example.com/releases/latest.json"), primary.fallbackSources)
+
+        // 首源网络失败时，自动回退到第二源
+        val fallback = Update.fetchLatest(urls) { u ->
+            if (u.startsWith("https://a.")) throw java.io.IOException("timeout")
+            """{"versionCode": 32, "versionName": "1.1.0", "url": "https://b.example.com/files/bb-cast-1.1.0.apk", "size": 100, "sha256": "aa"}"""
+        }
+        assertEquals("https://b.example.com/files/bb-cast-1.1.0.apk", fallback.url)
+        assertEquals(emptyList<String>(), fallback.fallbackSources)
+    }
 }

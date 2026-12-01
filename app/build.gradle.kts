@@ -23,9 +23,9 @@ android {
         versionCode = 32
         versionName = "1.1.0"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        // 在线升级读取的版本文件；本地测试时用 -Pbbcast.updateUrl=… 指向测试服务器
+        // 在线升级按顺序尝试的版本文件地址（逗号分隔：优先项目官网同源直链，失败回退 GitHub Releases）；本地测试用 -Pbbcast.updateUrl=… 覆盖
         val updateUrl = providers.gradleProperty("bbcast.updateUrl").orNull
-            ?: "https://github.com/imbbbbb/bb-cast/releases/latest/download/latest.json"
+            ?: "https://imbbbbb.github.io/bb-cast/dl/latest.json,https://github.com/imbbbbb/bb-cast/releases/latest/download/latest.json"
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
 

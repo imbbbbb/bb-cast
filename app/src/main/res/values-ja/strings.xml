@@ -330,9 +330,9 @@
     <string name="update_check">更新を確認</string>
     <string name="update_auto_on">自動確認：オン</string>
     <string name="update_auto_off">自動確認：オフ</string>
-    <string name="update_note">BB Cast を開くと github.com から最新バージョン番号を読み取ります。端末の情報は送信しません。自動確認をオフにするとインターネットにはアクセスしません。</string>
+    <string name="update_note">BB Cast を開くと公式サイトまたは GitHub から最新バージョン番号を読み取ります。端末の情報は送信しません。自動確認をオフにするとインターネットにはアクセスしません。</string>
     <string name="update_from">オンライン更新</string>
-    <string name="update_guide_note">BB Cast は起動時に新しいバージョンを確認します（github.com にアクセス）。設定 › 情報 でオフにできます</string>
+    <string name="update_guide_note">BB Cast は起動時に新しいバージョンを確認します（公式サイトまたは GitHub にアクセス）。設定 › 情報 でオフにできます</string>
     <string name="upd_err_network">更新サーバーに接続できません</string>
     <string name="upd_err_format">バージョン情報の形式が不正です</string>
     <string name="upd_err_size">ファイルサイズが一致しません</string>

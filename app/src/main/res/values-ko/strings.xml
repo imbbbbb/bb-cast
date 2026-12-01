@@ -330,9 +330,9 @@
     <string name="update_check">업데이트 확인</string>
     <string name="update_auto_on">자동 확인: 켜짐</string>
     <string name="update_auto_off">자동 확인: 꺼짐</string>
-    <string name="update_note">BB Cast를 열 때 github.com에서 최신 버전 번호를 읽으며 기기 정보는 보내지 않습니다. 자동 확인을 끄면 인터넷에 접속하지 않습니다.</string>
+    <string name="update_note">BB Cast를 열 때 공식 사이트 또는 GitHub에서 최신 버전 번호를 읽으며 기기 정보는 보내지 않습니다. 자동 확인을 끄면 인터넷에 접속하지 않습니다.</string>
     <string name="update_from">온라인 업데이트</string>
-    <string name="update_guide_note">BB Cast는 열 때마다 새 버전을 확인합니다(github.com 접속). 설정 › 정보에서 끌 수 있습니다</string>
+    <string name="update_guide_note">BB Cast는 열 때마다 새 버전을 확인합니다(공식 사이트 또는 GitHub 접속). 설정 › 정보에서 끌 수 있습니다</string>
     <string name="upd_err_network">업데이트 서버에 연결할 수 없음</string>
     <string name="upd_err_format">버전 정보 형식이 잘못됨</string>
     <string name="upd_err_size">파일 크기가 맞지 않음</string>

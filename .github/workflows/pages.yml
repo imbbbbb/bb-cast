@@ -1,4 +1,4 @@
-# site/ 或本工作流变更时自动部署 GitHub Pages（也支持手动触发）
+# site/ 变更或发布新 Release 时自动构建（同源内嵌最新 APK 与 latest.json）并部署 GitHub Pages
 name: pages
 
 on:
@@ -7,6 +7,8 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
+  release:
+    types: [published, edited]
   workflow_dispatch:
 
 permissions:
@@ -23,10 +25,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Assemble site with same-origin release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf _site && mkdir -p _site/dl
+          cp -R site/. _site/
+          gh release download --repo "${{ github.repository }}" --dir _site/dl --pattern "*.apk" --pattern "latest.json"
+          python3 -c '
+          import glob, json, os
+          apks = sorted(glob.glob("_site/dl/*.apk"))
+          assert apks, "No APK found in latest GitHub Release"
+          apk_name = os.path.basename(apks[-1])
+          p = "_site/dl/latest.json"
+          with open(p, encoding="utf-8") as f:
+              d = json.load(f)
+          d["url"] = apk_name
+          with open(p, "w", encoding="utf-8") as f:
+              json.dump(d, f, ensure_ascii=False, indent=2)
+          '
+          ls -lh _site/dl/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: _site
 
   deploy:
     needs: build

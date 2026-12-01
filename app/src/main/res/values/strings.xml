@@ -330,9 +330,9 @@
     <string name="update_check">Check for updates</string>
     <string name="update_auto_on">Auto-check: On</string>
     <string name="update_auto_off">Auto-check: Off</string>
-    <string name="update_note">When BB Cast opens, it reads the latest version number from github.com and sends no device information. Turn auto-check off and BB Cast never goes online.</string>
+    <string name="update_note">When BB Cast opens, it reads the latest version number from the project site or GitHub and sends no device information. Turn auto-check off and BB Cast never goes online.</string>
     <string name="update_from">Online update</string>
-    <string name="update_guide_note">BB Cast checks for new versions when it opens (via github.com). You can turn this off in Settings › About.</string>
+    <string name="update_guide_note">BB Cast checks for new versions when it opens (via the project site or GitHub). You can turn this off in Settings › About.</string>
     <string name="upd_err_network">Can\'t reach the update server</string>
     <string name="upd_err_format">Invalid version info</string>
     <string name="upd_err_size">File size doesn\'t match</string>

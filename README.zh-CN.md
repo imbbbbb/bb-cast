@@ -24,12 +24,12 @@
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/imbbbbb/bb-cast/releases) 或[项目主页](https://imbbbbb.github.io/bb-cast/)下载最新 APK，拷到 U 盘，在电视上用文件管理器打开安装（第一次安装需要在电视上允许“安装未知应用”）。
+1. 从[项目主页](https://imbbbbb.github.io/bb-cast/)（本站同源直链）或 [GitHub Releases](https://github.com/imbbbbb/bb-cast/releases) 下载最新 APK，拷到 U 盘，在电视上用文件管理器打开安装（第一次安装需要在电视上允许“安装未知应用”）。
 2. 以后升级：打开 BB Cast 时如果有新版本，主界面顶部会提示“有新版本 x.y.z · 更新”，按“更新”即可（见下面“在线升级”）；也可以在网页“上传”里把新版 APK 推上去。升级后服务会自动恢复，网页自动重连，原有设置和记录都保留。
 
 ### 在线升级
 
-- 每次打开 BB Cast 时检查一次：读取 GitHub Releases 上的 `latest.json`（只是一个普通的 GET 请求，不发送任何设备信息），有新版本就在主界面顶部提醒。不在后台定时检查。
+- 每次打开 BB Cast 时检查一次：优先读取项目主页同源的 `dl/latest.json`，失败自动回退 GitHub Releases 上的 `latest.json`（只是一个普通的 GET 请求，不发送任何设备信息），有新版本就在主界面顶部提醒。不在后台定时检查。
 - 按“更新”后下载安装包，核对大小、SHA-256、包名和版本号，都对得上才交给系统安装，系统会弹安装确认。不是同一把密钥签名的安装包，系统会拒绝安装。
 - 设置 › 关于：查看当前状态、手动“检查更新”、开关“自动检查新版本”（默认开）。关掉后 BB Cast 不会访问外网，手动检查仍可用。
 - 检查失败（没网、打不开 GitHub）时不打扰你，只记在诊断日志里；手动检查时会显示原因。
@@ -212,7 +212,7 @@ tools/release.sh <更新说明.json>   # {"en": "...", "zh-CN": "...", "zh-TW": 
 
 按 `app/build.gradle.kts` 里的版本号构建签名的 Release 包，算 SHA-256，在 `build/release/<版本>/` 生成安装包和 `latest.json`；打印版本号和更新说明，输入 `yes` 才打 tag、用 `gh release create` 上传到 `imbbbbb/bb-cast` 的 Releases（`BB_RELEASE_REPO` 可改）。签名密钥不离开本机。
 
-电视读取的地址是 `BuildConfig.UPDATE_URL`，默认 `https://github.com/imbbbbb/bb-cast/releases/latest/download/latest.json`（GitHub 会跳转到最新一版的附件）；构建时用 `-Pbbcast.updateUrl=…` 可以改成测试服务器。
+电视读取的地址是 `BuildConfig.UPDATE_URL`（支持逗号分隔的按序回退列表），默认依次尝试 `https://imbbbbb.github.io/bb-cast/dl/latest.json` 与 `https://github.com/imbbbbb/bb-cast/releases/latest/download/latest.json`；构建时用 `-Pbbcast.updateUrl=…` 可以改成测试服务器。
 
 ### 签名密钥
 

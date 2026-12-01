@@ -330,9 +330,9 @@
     <string name="update_check">檢查更新</string>
     <string name="update_auto_on">自動檢查新版本：開</string>
     <string name="update_auto_off">自動檢查新版本：關</string>
-    <string name="update_note">開啟 BB Cast 時會存取 github.com 讀取最新版本號，不傳送任何裝置資訊；關閉自動檢查後不會存取外網。</string>
+    <string name="update_note">開啟 BB Cast 時會從專案官網或 GitHub 讀取最新版本號，不傳送任何裝置資訊；關閉自動檢查後不會存取外網。</string>
     <string name="update_from">線上更新</string>
-    <string name="update_guide_note">BB Cast 每次開啟會檢查新版本（存取 github.com），可以在 設定 › 關於 裡關閉</string>
+    <string name="update_guide_note">BB Cast 每次開啟會檢查新版本（存取專案官網或 GitHub），可以在 設定 › 關於 裡關閉</string>
     <string name="upd_err_network">連不上更新伺服器</string>
     <string name="upd_err_format">版本資訊格式不對</string>
     <string name="upd_err_size">檔案大小不對</string>

@@ -330,9 +330,9 @@
     <string name="update_check">检查更新</string>
     <string name="update_auto_on">自动检查新版本：开</string>
     <string name="update_auto_off">自动检查新版本：关</string>
-    <string name="update_note">打开 BB Cast 时会访问 github.com 读取最新版本号，不发送任何设备信息；关掉自动检查后不会访问外网。</string>
+    <string name="update_note">打开 BB Cast 时会从项目官网或 GitHub 读取最新版本号，不发送任何设备信息；关掉自动检查后不会访问外网。</string>
     <string name="update_from">在线升级</string>
-    <string name="update_guide_note">BB Cast 每次打开会检查新版本（访问 github.com），可以在 设置 › 关于 里关掉</string>
+    <string name="update_guide_note">BB Cast 每次打开会检查新版本（访问项目官网或 GitHub），可以在 设置 › 关于 里关掉</string>
     <string name="upd_err_network">连不上更新服务器</string>
     <string name="upd_err_format">版本信息格式不对</string>
     <string name="upd_err_size">文件大小不对</string>

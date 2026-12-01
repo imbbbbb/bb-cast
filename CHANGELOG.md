@@ -10,6 +10,9 @@
 
 ### [Unreleased]
 
+#### 优化
+- 项目主页现于构建时同源托管最新正式签名 APK 与 `dl/latest.json` 直链，无需依赖 `api.github.com` 或跳转 GitHub Releases 附件域名即可直接下载安装包；电视端在线升级同步支持项目主页直链与 GitHub Releases 双源自动回退。
+
 ### [1.1.0] - 2026-12-01
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -37,6 +40,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+#### Changed
+- The project website now hosts the latest signed APK and `dl/latest.json` directly on the same origin during Pages builds so downloads no longer depend on `api.github.com` or GitHub Releases asset redirects; TV online updates now try the project website first and fall back to GitHub Releases automatically.
 
 ### [1.1.0] - 2026-12-01
 

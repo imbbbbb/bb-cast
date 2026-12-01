@@ -17,7 +17,15 @@ import kotlin.concurrent.thread
  * 只发一个不带设备信息的 GET；设置 › 关于 里可以关掉自动检查（默认开）。
  */
 object Update {
-    data class Latest(val versionCode: Long, val versionName: String, val url: String, val size: Long, val sha256: String, val notes: Map<String, String>)
+    data class Latest(
+        val versionCode: Long,
+        val versionName: String,
+        val url: String,
+        val size: Long,
+        val sha256: String,
+        val notes: Map<String, String>,
+        val fallbackSources: List<String> = emptyList(),
+    )
 
     sealed class State {
         object Idle : State()
@@ -52,7 +60,7 @@ object Update {
         val app = ctx.applicationContext
         thread {
             state = try {
-                val latest = parse(get(BuildConfig.UPDATE_URL).decodeToString())
+                val latest = fetchLatest(sources(BuildConfig.UPDATE_URL)) { get(it).decodeToString() }
                 val current = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
                 Diag.result("在线升级", "最新 ${latest.versionName}（${latest.versionCode}），当前 $current")
                 if (latest.versionCode > current) {
@@ -76,7 +84,7 @@ object Update {
         thread {
             val f = File(app.cacheDir, "update.apk")
             try {
-                download(latest.url, f) { state = State.Downloading(latest, it) }
+                downloadWithFallback(latest, f) { state = State.Downloading(latest, it) }
                 val bad = verify(f.length(), sha256(f), latest)
                     ?: app.packageManager.getPackageArchiveInfo(f.path, 0).let { info ->
                         val current = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
@@ -121,12 +129,29 @@ object Update {
 
     // ---------- 纯逻辑（单元测试 UpdateTest） ----------
 
-    /** latest.json：{ versionCode, versionName, url, size, sha256, notes: { 语言: 说明 } }；缺字段抛异常 */
-    fun parse(json: String): Latest {
+    fun sources(raw: String): List<String> = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** 按顺序尝试读取各更新源，首个解析成功的返回并将剩余源记入 fallbackSources；全部失败时抛出最后一个异常 */
+    fun fetchLatest(urls: List<String>, fetch: (String) -> String): Latest {
+        var lastErr: Exception? = null
+        for ((i, u) in urls.withIndex()) {
+            try {
+                return parse(fetch(u), u).copy(fallbackSources = urls.drop(i + 1))
+            } catch (e: Exception) {
+                lastErr = e
+            }
+        }
+        throw lastErr ?: IOException("No update URL configured")
+    }
+
+    /** latest.json：{ versionCode, versionName, url, size, sha256, notes: { 语言: 说明 } }；url 支持相对于 baseUrl 的文件名 */
+    fun parse(json: String, baseUrl: String? = null): Latest {
         val o = JSONObject(json)
         val notes = o.optJSONObject("notes")
+        val rawUrl = o.getString("url")
+        val resolvedUrl = if (baseUrl != null) URL(URL(baseUrl), rawUrl).toString() else rawUrl
         return Latest(
-            o.getLong("versionCode"), o.getString("versionName"), o.getString("url"), o.getLong("size"),
+            o.getLong("versionCode"), o.getString("versionName"), resolvedUrl, o.getLong("size"),
             o.getString("sha256").lowercase(), notes?.keys()?.asSequence()?.associateWith { notes.getString(it) } ?: emptyMap(),
         )
     }
@@ -173,6 +198,26 @@ object Update {
             return c.inputStream.use { it.readBytes() }
         } finally {
             c.disconnect()
+        }
+    }
+
+    /** 首选源下载中途失败时，依次尝试备用源（要求版本号、大小与 SHA-256 完全一致才采用） */
+    private fun downloadWithFallback(latest: Latest, to: File, progress: (Int) -> Unit) {
+        try {
+            download(latest.url, to, progress)
+            return
+        } catch (firstErr: IOException) {
+            for (src in latest.fallbackSources) {
+                try {
+                    val alt = parse(get(src).decodeToString(), src)
+                    if (alt.versionCode != latest.versionCode || alt.size != latest.size || alt.sha256 != latest.sha256) continue
+                    to.delete()
+                    progress(0)
+                    download(alt.url, to, progress)
+                    return
+                } catch (_: Exception) {}
+            }
+            throw firstErr
         }
     }
 
