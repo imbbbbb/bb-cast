@@ -45,4 +45,5 @@ if git remote get-url origin 2>/dev/null | grep -q "$REPO"; then
   git push origin "v$NAME"
 fi
 gh release create "v$NAME" "$DIST/$APK" "$DIST/latest.json" --repo "$REPO" --title "BB Cast $NAME" --notes "$BODY"
+gh workflow run pages.yml --repo "$REPO" --ref main 2>/dev/null || true
 echo "已发布：https://github.com/$REPO/releases/tag/v$NAME"
