@@ -340,4 +340,11 @@
     <string name="upd_err_package">Not a BB Cast package</string>
     <string name="upd_err_version">Not newer than the installed version</string>
     <string name="push_play_protect">Blocked by Google Play Protect</string>
+    <string name="chk_touch">Trackpad</string>
+    <string name="chk_touch_hid">ADB full touch</string>
+    <string name="chk_touch_a11y">Accessibility node click</string>
+    <string name="touch_not_clickable">No clickable control under the cursor (%1$s)</string>
+    <string name="touch_not_long_clickable">No long-pressable control under the cursor (%1$s)</string>
+    <string name="touch_not_scrollable">No scrollable view under the cursor</string>
+    <string name="touch_drag_needs_adb">Press-and-drag requires \"Enhanced · ADB debugging\"</string>
 </resources>

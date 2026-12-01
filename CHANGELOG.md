@@ -10,6 +10,17 @@
 
 ### [Unreleased]
 
+### [1.1.0] - 2026-12-01
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 遥控页新增「按键 / 触控」切换与大面积触控板：在电视上显示半透明圆点光标，支持单指滑动移动、轻点确定、双指滚动与长按（开启「增强 · ADB 调试」时支持全场景点击与按住拖拽，其余模式下按无障碍控件节点点击与滚动，方便操控侧载的手机版应用）；电脑端遥控页同步支持鼠标移动、点击拖拽、滚轮与右键返回。
+- 触控板内置长按选词菜单、下拉刷新与页面缩放拦截保护；离开触控页或闲置 15 秒无操作自动淡出隐藏电视光标，截屏时自动避让光标。
+
+#### 修复
+- 修复设备处于触摸模式（Touch Mode）时，电视上的授权与推送接收确认弹窗首按钮未自动高亮、且遥控器第一下方向键被吞掉的问题。
+
 ### [1.0.0] - 2026-11-30
 
 #### 新增
@@ -27,6 +38,17 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.0] - 2026-12-01
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- **Trackpad mode** on the Remote page: switch between Buttons and a full-width Trackpad controlling a translucent dot cursor on the TV — slide to move, tap to click, two-finger scroll, and press-and-hold (supports full-screen touch and press-and-drag under "Enhanced · ADB debugging", and accessibility node clicks/scrolls in other modes for sideloaded phone apps). Desktop browsers also support mouse pointer movement, click-and-drag, scroll wheel, and right-click Back.
+- Built-in mobile browser guards against long-press copy/paste callouts, pull-to-refresh, and pinch zoom; the cursor fades out automatically after 15 seconds of inactivity or when leaving the trackpad, and hides during screenshots.
+
+#### Fixed
+- Fixed TV authorization and APK receive confirmation dialogs not highlighting the primary button and consuming the first D-pad press when the system is in Touch Mode.
+
 ### [1.0.0] - 2026-11-30
 
 #### Added
@@ -34,5 +56,6 @@ Every release states whether the license changed. Versions already released unde
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/imbbbbb/bb-cast/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/imbbbbb/bb-cast/releases/tag/v1.0.0

@@ -67,6 +67,101 @@ tvShot('1-badge'); // 顶部浮标“下 · iPhone”，人工核对
 await sleep(2600);
 tvShot('1-badge-gone'); // 2 秒后淡出
 
+// 触控板手势模拟（派发真实 TouchEvent 走完整前端手势状态机）
+async function tpadSwipe(dx, dy) {
+  await p.evaluate(async ([mx, my]) => {
+    const el = document.querySelector('#tpad');
+    const r = el.getBoundingClientRect();
+    const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+    const mk = (type, pts) => {
+      const touches = pts.map(([x, y], i) => new Touch({ identifier: i + 1, target: el, clientX: x, clientY: y }));
+      el.dispatchEvent(new TouchEvent(type, { cancelable: true, bubbles: true, touches: type === 'touchend' ? [] : touches, changedTouches: touches }));
+    };
+    mk('touchstart', [[sx, sy]]);
+    for (let i = 1; i <= 5; i++) {
+      await new Promise(res => setTimeout(res, 20));
+      mk('touchmove', [[sx + (mx * i) / 5, sy + (my * i) / 5]]);
+    }
+    await new Promise(res => setTimeout(res, 20));
+    mk('touchend', [[sx + mx, sy + my]]);
+  }, [dx, dy]);
+  await sleep(250);
+}
+async function tpadTap() {
+  await p.evaluate(async () => {
+    const el = document.querySelector('#tpad');
+    const r = el.getBoundingClientRect();
+    const t = new Touch({ identifier: 1, target: el, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    el.dispatchEvent(new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [t], changedTouches: [t] }));
+    await new Promise(res => setTimeout(res, 40));
+    el.dispatchEvent(new TouchEvent('touchend', { cancelable: true, bubbles: true, touches: [], changedTouches: [t] }));
+  });
+  await sleep(350);
+}
+async function tpadTwoFingerScroll(dy) {
+  await p.evaluate(async my => {
+    const el = document.querySelector('#tpad');
+    const r = el.getBoundingClientRect();
+    const mk = (type, yOff) => {
+      const t1 = new Touch({ identifier: 1, target: el, clientX: r.left + 80, clientY: r.top + 140 + yOff });
+      const t2 = new Touch({ identifier: 2, target: el, clientX: r.left + 160, clientY: r.top + 140 + yOff });
+      el.dispatchEvent(new TouchEvent(type, { cancelable: true, bubbles: true, touches: type === 'touchend' ? [] : [t1, t2], changedTouches: [t1, t2] }));
+    };
+    mk('touchstart', 0);
+    await new Promise(res => setTimeout(res, 25));
+    mk('touchmove', my);
+    await new Promise(res => setTimeout(res, 25));
+    mk('touchend', my);
+  }, dy);
+  await sleep(350);
+}
+
+// 1b. 标准模式触控板：大面板切换、防手机原生菜单属性、无障碍光标移动点击、点空与拖拽提示
+await p.tap('[data-rmode=touch]');
+ok(await p.isVisible('#tpad') && !(await p.isVisible('#pad')) && !(await p.isVisible('#bigshot')), '切到“触控”展开大面板并收起截屏框');
+const guard = await p.evaluate(() => {
+  const el = document.querySelector('#tpad');
+  const cs = getComputedStyle(el);
+  const cm = !el.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }));
+  const ss = !el.dispatchEvent(new Event('selectstart', { cancelable: true }));
+  return cs.touchAction === 'none' && cs.userSelect === 'none' && el.childNodes.length === 0 && cm && ss && document.documentElement.scrollWidth <= innerWidth;
+});
+ok(guard, '触控板防误触（touch-action/user-select/空节点/拦截长按菜单）与无横向溢出');
+await p.screenshot({ path: `${OUT}/1b-phone-touchpad.png` });
+sh('adb shell am start --activity-clear-top -n com.bbcast.tv/.MainActivity');
+execSync('sleep 1.5');
+key('DPAD_RIGHT', 'DPAD_CENTER'); // 打开“设置”页（非导出 Activity）
+await sleep(1000);
+// 先滑到右下侧空白处（约 1250, 820）轻点 → 提示不可用，不静默
+await tpadSwipe(110, 110);
+tvShot('1b-a11y-cursor');
+const shotResp = await api('/api/screenshot');
+ok(shotResp.status === 200, '自绘光标开启时截屏正常');
+await tpadTap();
+ok(await until(async () => (await toast()).startsWith('标准模式下此处不可用'), 3000), `标准模式点空白处网页提示：${await toast()}`);
+ok((await keyLog()).at(-1).includes('TOUCH_CLICK 标准') && (await keyLog()).at(-1).includes('✗'), `记录了点空失败：${(await keyLog()).at(-1)}`);
+// 长按后拖动 → 提示按住拖拽需开启 ADB 调试
+await p.evaluate(async () => {
+  const el = document.querySelector('#tpad');
+  const r = el.getBoundingClientRect();
+  const t1 = new Touch({ identifier: 1, target: el, clientX: r.left + 120, clientY: r.top + 120 });
+  el.dispatchEvent(new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [t1], changedTouches: [t1] }));
+  await new Promise(res => setTimeout(res, 400));
+  const t2 = new Touch({ identifier: 1, target: el, clientX: r.left + 160, clientY: r.top + 120 });
+  el.dispatchEvent(new TouchEvent('touchmove', { cancelable: true, bubbles: true, touches: [t2], changedTouches: [t2] }));
+  await new Promise(res => setTimeout(res, 30));
+  el.dispatchEvent(new TouchEvent('touchend', { cancelable: true, bubbles: true, touches: [], changedTouches: [t2] }));
+});
+await sleep(400);
+ok((await toast()).includes('拖拽'), `标准模式长按拖拽给出提示：${await toast()}`);
+// 滑到左侧菜单项（约 x=220, y=430“自检与诊断”）并轻点生效
+for (let i = 0; i < 6; i++) await tpadSwipe(-120, -45);
+await tpadSwipe(60, 120);
+await tpadTap();
+ok((await keyLog()).at(-1).includes('TOUCH_CLICK 标准') && !(await keyLog()).at(-1).includes('✗'), `标准模式触控点击控件生效：${(await keyLog()).at(-1)}`);
+await p.tap('[data-rmode=keys]');
+ok(await p.isVisible('#pad') && !(await p.isVisible('#tpad')), '切回“按键”恢复方向盘');
+
 // 2. 标准模式下按键没生效：BB Cast 不是输入法时，菜单键改走无障碍，安卓 13 没有菜单的全局动作 → 网页提示，不能点了没反应
 sh('adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME');
 await sleep(1500);
@@ -135,6 +230,33 @@ ok(p95(lines) <= 150, `增强模式（ADB）电视端处理耗时 P95 ${p95(line
 await p.tap('.rk[data-key=HOME]');
 await sleep(500);
 ok((await keyLog()).at(-1).includes('HOME') && !(await keyLog()).at(-1).includes('✗'), '主页键在增强模式下仍走无障碍');
+
+// 5b. 增强模式（ADB）触控板：统一显示半透明圆点光标（不唤出系统黑箭头），支持点击、双指滚动与按住拖拽
+settingsApp();
+await p.tap('[data-rmode=touch]');
+await tpadSwipe(80, 40);
+tvShot('5b-dot-cursor');
+const hasHid = sh("adb shell dumpsys input | grep 'BB Cast Mouse' || true").includes('BB Cast Mouse');
+ok(!hasHid, '增强模式统一使用圆点光标，不唤出系统默认硬件鼠标箭头');
+await tpadTap();
+ok((await keyLog()).at(-1).includes('TOUCH_CLICK ADB 调试') && (await keyLog()).at(-1).includes('ADB 触控点击'), `ADB 触控点击记录：${(await keyLog()).at(-1)}`);
+await tpadTwoFingerScroll(-60);
+ok((await keyLog()).at(-1).includes('TOUCH_SCROLL ADB 调试') && (await keyLog()).at(-1).includes('ADB 触控滚动'), `ADB 双指滚动记录：${(await keyLog()).at(-1)}`);
+// 按住拖拽在 ADB 模式下直接生效
+await p.evaluate(async () => {
+  const el = document.querySelector('#tpad');
+  const r = el.getBoundingClientRect();
+  const t1 = new Touch({ identifier: 1, target: el, clientX: r.left + 120, clientY: r.top + 120 });
+  el.dispatchEvent(new TouchEvent('touchstart', { cancelable: true, bubbles: true, touches: [t1], changedTouches: [t1] }));
+  await new Promise(res => setTimeout(res, 400));
+  const t2 = new Touch({ identifier: 1, target: el, clientX: r.left + 170, clientY: r.top + 120 });
+  el.dispatchEvent(new TouchEvent('touchmove', { cancelable: true, bubbles: true, touches: [t2], changedTouches: [t2] }));
+  await new Promise(res => setTimeout(res, 40));
+  el.dispatchEvent(new TouchEvent('touchend', { cancelable: true, bubbles: true, touches: [], changedTouches: [t2] }));
+});
+await sleep(400);
+ok((await keyLog()).at(-1).includes('TOUCH_HOLD ADB 调试') && (await keyLog()).at(-1).includes('ADB 按住释放'), `ADB 按住拖拽记录：${(await keyLog()).at(-1)}`);
+await p.tap('[data-rmode=keys]');
 
 // 6. 切回标准模式，留给其他测试
 await api('/api/remote/standard', 'POST');

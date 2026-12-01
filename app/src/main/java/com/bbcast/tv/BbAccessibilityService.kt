@@ -2,8 +2,13 @@ package com.bbcast.tv
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.Shader
 import android.os.Build
 import android.view.Display
 import android.view.Gravity
@@ -11,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.KeyEvent
 import android.widget.Button
 import android.widget.ImageView
@@ -41,6 +47,10 @@ class BbAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         activePromptDismiss?.invoke()
         activePromptDismiss = null
+        cursor?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }
+        cursor = null
+        cursorParams = null
+        cursorShown = false
         badge = null
         instance = null
         Diag.log("无障碍服务已断开")
@@ -218,6 +228,11 @@ class BbAccessibilityService : AccessibilityService() {
                     return@post
                 }
                 cont.invokeOnCancellation { handler.post { finish(null) } }
+                // 刚用过虚拟鼠标或触屏设备处于触摸模式时，普通 requestFocus 会失败且吞掉第一下方向键；确保首按钮始终获得焦点并保留单击触发
+                buttons[0].isFocusableInTouchMode = true
+                buttons[0].setOnTouchListener { v, ev ->
+                    if (ev.action == android.view.MotionEvent.ACTION_UP && !v.isFocused) { v.performClick(); true } else false
+                }
                 buttons[0].requestFocus()
                 var left = 60
                 val tick = object : Runnable {
@@ -239,18 +254,24 @@ class BbAccessibilityService : AccessibilityService() {
             val handler = android.os.Handler(mainLooper)
             handler.post {
                 if (!cont.isActive) return@post
-                // 浮标是 BB Cast 自己的，截屏里不要它：先藏起来，等下一帧画完再截
+                // 浮标和自绘光标是 BB Cast 自己的，截屏里不要它们：先藏起来，等下一帧画完再截
                 val b = badge
+                val c = cursor
+                val hiding = (b != null && b.alpha > 0f) || (c != null && c.alpha > 0f)
                 // 系统限制两次截屏至少隔约 1 秒，否则报错误码 3；手机和电脑同时打开遥控页时就会撞上（模拟器实测），所以排开
                 val now = android.os.SystemClock.uptimeMillis()
-                val at = maxOf(now + if (b != null && b.alpha > 0f) 100L else 0L, lastShotAt + 1100)
+                val at = maxOf(now + if (hiding) 100L else 0L, lastShotAt + 1100)
                 lastShotAt = at
                 b?.animate()?.cancel()
                 b?.alpha = 0f
+                c?.animate()?.cancel()
+                c?.alpha = 0f
+                val restoreCursor = { handler.post { if (cursorShown) cursor?.alpha = 1f } }
                 val task = Runnable {
-                    if (!cont.isActive || Build.VERSION.SDK_INT < 30) return@Runnable
+                    if (!cont.isActive || Build.VERSION.SDK_INT < 30) { restoreCursor(); return@Runnable }
                     takeScreenshot(Display.DEFAULT_DISPLAY, Dispatchers.Default.asExecutor(), object : TakeScreenshotCallback {
                         override fun onSuccess(result: ScreenshotResult) {
+                            restoreCursor()
                             try {
                                 val jpg = result.hardwareBuffer.use { buf ->
                                     val hw = Bitmap.wrapHardwareBuffer(buf, result.colorSpace)
@@ -273,12 +294,13 @@ class BbAccessibilityService : AccessibilityService() {
                         }
 
                         override fun onFailure(errorCode: Int) {
+                            restoreCursor()
                             if (cont.isActive) cont.resumeWithException(IllegalStateException("系统截屏失败，错误码 $errorCode"))
                         }
                     })
                 }
                 handler.postAtTime(task, at)
-                cont.invokeOnCancellation { handler.removeCallbacks(task) }
+                cont.invokeOnCancellation { handler.removeCallbacks(task); restoreCursor() }
             }
         }
     }
@@ -325,6 +347,208 @@ class BbAccessibilityService : AccessibilityService() {
         b.alpha = 1f
         b.removeCallbacks(hideBadge)
         b.postDelayed(hideBadge, 2000)
+    }
+
+    // ---------- 触控板圆点光标（iPadOS 风格半透明磨砂圆点）与无障碍节点命中 ----------
+
+    private var cursor: View? = null
+    private var cursorParams: WindowManager.LayoutParams? = null
+    @Volatile private var cursorShown = false
+    @Volatile private var cursorHolding = false
+    @Volatile private var targetX = 0
+    @Volatile private var targetY = 0
+    @Volatile private var movePending = false
+    private val mainHandler by lazy { android.os.Handler(mainLooper) }
+
+    fun moveCursor(px: Int, py: Int) {
+        targetX = px
+        targetY = py
+        cursorShown = true
+        if (movePending) return
+        movePending = true
+        mainHandler.post {
+            movePending = false
+            if (!cursorShown) return@post
+            val wm = getSystemService(WindowManager::class.java)
+            val ctx = Ui.fit(this)
+            val size = Ui.dp(ctx, 40f)
+            val half = size / 2
+            val c = cursor ?: object : View(ctx) {
+                private val cx = size / 2f
+                private val cy = size / 2f
+                private val r = Ui.dp(ctx, 10.5f).toFloat()
+                private val dp1 = Ui.dp(ctx, 1f).coerceAtLeast(1).toFloat()
+                private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        cx, cy + dp1 * 1.5f, r * 1.65f,
+                        intArrayOf(0x4A000000, 0x1F000000, 0x00000000),
+                        floatArrayOf(0.45f, 0.74f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                private val outerEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x38000000
+                    style = Paint.Style.STROKE
+                    strokeWidth = dp1
+                }
+                private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+                private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = dp1 * 1.5f
+                }
+                private val holdRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x702997FF
+                    style = Paint.Style.STROKE
+                    strokeWidth = dp1 * 2f
+                }
+                override fun onDraw(canvas: Canvas) {
+                    canvas.drawCircle(cx, cy + dp1 * 1.5f, r * 1.65f, shadow)
+                    if (cursorHolding) {
+                        canvas.drawCircle(cx, cy, r + dp1 * 3.5f, holdRing)
+                        fill.color = 0x7A2997FF
+                        rim.color = 0xF0FFFFFF.toInt()
+                    } else {
+                        canvas.drawCircle(cx, cy, r + dp1 * 0.5f, outerEdge)
+                        fill.color = 0x6BFFFFFF
+                        rim.color = 0xE6FFFFFF.toInt()
+                    }
+                    canvas.drawCircle(cx, cy, r, fill)
+                    canvas.drawCircle(cx, cy, r - dp1 * 0.75f, rim)
+                }
+            }.apply {
+                pivotX = size / 2f
+                pivotY = size / 2f
+                val lp = WindowManager.LayoutParams(
+                    size,
+                    size,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT,
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = targetX - half
+                    y = targetY - half
+                }
+                wm.addView(this, lp)
+                cursorParams = lp
+            }.also { cursor = it }
+            val lp = cursorParams ?: return@post
+            val nx = targetX - half
+            val ny = targetY - half
+            if (lp.x != nx || lp.y != ny) {
+                lp.x = nx
+                lp.y = ny
+                try { wm.updateViewLayout(c, lp) } catch (_: Exception) {}
+            }
+            c.animate().cancel()
+            c.alpha = 1f
+        }
+    }
+
+    fun hideCursor() {
+        cursorShown = false
+        cursorHolding = false
+        mainHandler.post {
+            cursor?.invalidate()
+            cursor?.animate()?.alpha(0f)?.scaleX(1f)?.scaleY(1f)?.setDuration(200)?.start()
+        }
+    }
+
+    fun setCursorHolding(holding: Boolean) {
+        cursorHolding = holding
+        mainHandler.post {
+            val c = cursor ?: return@post
+            c.invalidate()
+            val s = if (holding) 0.88f else 1f
+            c.animate().scaleX(s).scaleY(s).setDuration(120).start()
+        }
+    }
+
+    fun pulseCursor() {
+        mainHandler.post {
+            val c = cursor ?: return@post
+            c.scaleX = 0.78f
+            c.scaleY = 0.78f
+            c.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+        }
+    }
+
+    fun clickAt(px: Int, py: Int): String {
+        val target = hitNode(px, py) { it.isClickable || it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_CLICK } }
+            ?: throw KeyFailed(Msg(R.string.touch_not_clickable, foregroundPackage.ifEmpty { "?" }))
+        if (!target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            throw KeyFailed(Msg(R.string.key_click_refused, describe(target)))
+        }
+        return "已点击 ${describe(target)} @($px,$py)"
+    }
+
+    fun longClickAt(px: Int, py: Int): String {
+        val target = hitNode(px, py) { it.isLongClickable || it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_LONG_CLICK } }
+            ?: throw KeyFailed(Msg(R.string.touch_not_long_clickable, foregroundPackage.ifEmpty { "?" }))
+        if (!target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
+            throw KeyFailed(Msg(R.string.key_click_refused, describe(target)))
+        }
+        return "已长按 ${describe(target)} @($px,$py)"
+    }
+
+    fun scrollAt(px: Int, py: Int, dy: Int): String {
+        val actions = if (dy < 0) {
+            listOf(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        } else {
+            listOf(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        }
+        val target = hitNode(px, py) { it.isScrollable || it.actionList.any { a -> a.id in actions } }
+            ?: throw KeyFailed(Msg(R.string.touch_not_scrollable))
+        if (actions.none { target.performAction(it) }) throw KeyFailed(Msg(R.string.touch_not_scrollable))
+        return "已滚动 ${describe(target)} @($px,$py)"
+    }
+
+    /** 在屏幕物理坐标 (px, py) 处查找顶层交互窗口内包围盒最小且满足条件的控件 */
+    private fun hitNode(px: Int, py: Int, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        val winList = windows.sortedByDescending { it.layer }
+        if (winList.isNotEmpty()) {
+            val wr = Rect()
+            for (w in winList) {
+                if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && activePromptDismiss == null) continue
+                val root = w.root ?: continue
+                findInTree(root, px, py, match)?.let { return it }
+                w.getBoundsInScreen(wr)
+                if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && wr.contains(px, py)) return null
+            }
+            return null
+        }
+        return rootInActiveWindow?.let { findInTree(it, px, py, match) }
+    }
+
+    private fun findInTree(root: AccessibilityNodeInfo, px: Int, py: Int, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = Long.MAX_VALUE
+        var bestDepth = -1
+        val r = Rect()
+        val cr = Rect()
+        fun dfs(n: AccessibilityNodeInfo, depth: Int) {
+            if (!n.isVisibleToUser || depth > 40) return
+            n.getBoundsInScreen(r)
+            if (r.contains(px, py) && r.width() > 0 && r.height() > 0) {
+                var cur: AccessibilityNodeInfo? = n
+                while (cur != null && !match(cur)) cur = cur.parent
+                if (cur != null) {
+                    cur.getBoundsInScreen(cr)
+                    val area = cr.width().toLong() * cr.height().toLong()
+                    if (cr.contains(px, py) && area > 0 && (area < bestArea || (area == bestArea && depth > bestDepth))) {
+                        best = cur
+                        bestArea = area
+                        bestDepth = depth
+                    }
+                }
+            }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { dfs(it, depth + 1) }
+        }
+        dfs(root, 0)
+        return best
     }
 
     companion object {

@@ -69,11 +69,29 @@ object Keys {
     }
 }
 
-/** 通道 C：本机 ADB（127.0.0.1:5555），只执行固定命令：input keyevent、启用本应用输入法、恢复本应用无障碍 */
+/** 通道 C：本机 ADB（127.0.0.1:5555），只执行固定命令：input keyevent / tap / swipe / motionevent、启用输入法、恢复无障碍 */
 object Adb {
     private var dadb: Dadb? = null
 
     fun keyevent(ctx: Context, code: Int) = run(ctx, "input keyevent $code")
+
+    fun tap(ctx: Context, x: Int, y: Int) = run(ctx, "(cmd input tap $x $y 2>/dev/null || input tap $x $y)")
+
+    fun swipe(ctx: Context, x1: Int, y1: Int, x2: Int, y2: Int, ms: Int) =
+        run(ctx, "(cmd input swipe $x1 $y1 $x2 $y2 $ms 2>/dev/null || input swipe $x1 $y1 $x2 $y2 $ms)")
+
+    /** 打开长连接 shell 流用于按住拖拽连续坐标事件（仅由 Mouse 写入固定整数坐标） */
+    @Synchronized
+    fun openShell(ctx: Context): dadb.AdbShellStream {
+        val d = dadb ?: connect(ctx)
+        return try {
+            d.openShell("sh")
+        } catch (e: Exception) {
+            d.close()
+            dadb = null
+            throw e
+        }
+    }
 
     /** 部分电视的“管理键盘”开关用遥控器拨不动，用 ADB 直接启用并设为默认 */
     fun enableIme(ctx: Context): String {

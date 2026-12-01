@@ -205,12 +205,34 @@
   body:not(.desk) .pad { width: 200px; height: 200px; margin: 0 auto; }
   .bigshot { position: relative; border-radius: 16px; aspect-ratio: 16/9; }
   .bigshot .tm { position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--ink2); background: rgba(0,0,0,.6); padding: 3px 8px; border-radius: 6px; }
-  .rcol { display: flex; flex-direction: column; gap: 18px; }
-  .desk .rcol { align-items: stretch; }
+  .rcol { display: flex; flex-direction: column; gap: 16px; }
+  .desk .rcol { gap: 18px; align-items: stretch; }
   .desk .pad { width: 260px; height: 260px; }
   .desk .pad .ok { width: 92px; height: 92px; }
   .desk .rtoast { margin-top: 0; }
   .pressed { background: rgba(255,255,255,.3) !important; }
+  /* 按键 / 触控 切换与触控面板（禁用系统长按菜单、选词与页面滚动） */
+  .rseg { align-self: center; display: inline-flex; background: rgba(255,255,255,.09); border-radius: 99px; padding: 2px; }
+  .rseg button { min-height: 30px; padding: 4px 18px; font-size: 13px; font-weight: 600; color: var(--ink3); border-radius: 99px; white-space: nowrap; -webkit-user-select: none; user-select: none; }
+  .rseg button[aria-selected=true] { background: rgba(255,255,255,.18); color: #fff; }
+  .tpad { flex: 1; min-height: 290px; width: 100%; border-radius: 28px; background: linear-gradient(180deg,#1b1b1f 0%,#141417 100%);
+    border: 1px solid rgba(255,255,255,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); position: relative; overflow: hidden;
+    touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: border-color .15s; }
+  .tpad.active { border-color: rgba(255,255,255,.16); }
+  .tpad.holding { border-color: rgba(41,151,255,.5); }
+  .tpad::before { content: ""; position: absolute; width: 76px; height: 76px; border-radius: 50%; left: var(--tx,50%); top: var(--ty,50%);
+    transform: translate(-50%,-50%) scale(.75); background: radial-gradient(circle,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%);
+    opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; }
+  .tpad.active::before { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .tpad.holding::before { background: radial-gradient(circle,rgba(41,151,255,.34) 0%,rgba(41,151,255,0) 72%); transform: translate(-50%,-50%) scale(1.25); }
+  .tpad::after { content: attr(data-hint); position: absolute; left: 18px; right: 18px; bottom: 16px; text-align: center;
+    font-size: 12px; line-height: 1.4; color: var(--ink4); pointer-events: none; transition: opacity .2s; }
+  .tpad.active::after { opacity: .35; }
+  body:not(.desk) #p-remote.touch .shotcol, body:not(.desk) #p-remote.touch .rk-sec { display: none; }
+  body:not(.desk) #p-remote.touch .rcol { flex: 1; }
+  body:not(.desk) #p-remote.touch .rg { grid-template-columns: repeat(4,1fr); gap: 10px; }
+  body:not(.desk) #p-remote.touch .rk { max-width: 54px; font-size: 19px; }
+  .desk .tpad { flex: none; min-height: 0; height: 260px; cursor: crosshair; }
 </style>
 </head>
 <body>
@@ -313,6 +335,10 @@
         <div class="kh desk-only"><span><span class="kc">←</span><span class="kc">→</span><span class="kc">↑</span><span class="kc">↓</span><span data-i18n="kh_move">移动</span></span><span><span class="kc">⏎</span><span data-i18n="kh_ok">确定</span></span><span><span class="kc">esc</span><span data-i18n="kh_back">返回</span></span><span><span class="kc" data-i18n="kh_space_key">空格</span><span data-i18n="kh_play">播放 / 暂停</span></span><span id="shotHint" data-i18n="shot_hint">点击画面刷新截屏</span></div>
       </div>
       <div class="rcol">
+        <div class="rseg" role="tablist">
+          <button role="tab" data-rmode="keys" aria-selected="true" data-i18n="rm_keys">按键</button>
+          <button role="tab" data-rmode="touch" aria-selected="false" data-i18n="rm_touch">触控</button>
+        </div>
         <div class="pad" id="pad">
           <button class="u" data-key="UP" aria-label="上" data-i18n-aria="k_up"><svg class="ic"><use href="#i-up"/></svg></button>
           <button class="d" data-key="DOWN" aria-label="下" data-i18n-aria="k_down"><svg class="ic"><use href="#i-down"/></svg></button>
@@ -320,12 +346,13 @@
           <button class="r" data-key="RIGHT" aria-label="右" data-i18n-aria="k_right"><svg class="ic"><use href="#i-right"/></svg></button>
           <button class="ok" data-key="OK">OK</button>
         </div>
+        <div class="tpad" id="tpad" hidden></div>
         <div class="rg">
           <button class="rk" data-key="BACK" aria-label="返回" title="返回" data-i18n-aria="k_back" data-i18n-title="k_back"><svg class="ic"><use href="#i-back"/></svg></button>
           <button class="rk" data-key="HOME" aria-label="主页" title="主页" data-i18n-aria="k_home" data-i18n-title="k_home"><svg class="ic"><use href="#i-home"/></svg></button>
           <button class="rk" data-key="MENU" aria-label="菜单" title="菜单" data-i18n-aria="k_menu" data-i18n-title="k_menu"><svg class="ic"><use href="#i-menu"/></svg></button>
-          <button class="rk" data-key="SETTINGS" aria-label="电视设置" title="电视设置" data-i18n-aria="k_settings" data-i18n-title="k_settings"><svg class="ic"><use href="#i-gear"/></svg></button>
-          <button class="rk" data-key="MUTE" id="muteKey" aria-label="静音" title="静音" data-i18n-aria="k_mute" data-i18n-title="k_mute"><svg class="ic"><use href="#i-mute"/></svg></button>
+          <button class="rk rk-sec" data-key="SETTINGS" aria-label="电视设置" title="电视设置" data-i18n-aria="k_settings" data-i18n-title="k_settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+          <button class="rk rk-sec" data-key="MUTE" id="muteKey" aria-label="静音" title="静音" data-i18n-aria="k_mute" data-i18n-title="k_mute"><svg class="ic"><use href="#i-mute"/></svg></button>
           <button class="rk" id="toInput" aria-label="打字" title="打字" data-i18n-aria="k_type" data-i18n-title="k_type"><svg class="ic"><use href="#i-kb"/></svg></button>
         </div>
         <div class="vol" id="vol">

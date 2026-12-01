@@ -340,4 +340,11 @@
     <string name="upd_err_package">不是 BB Cast 的安装包</string>
     <string name="upd_err_version">版本不比当前的新</string>
     <string name="push_play_protect">被 Google Play 保护机制拦截</string>
+    <string name="chk_touch">触控板</string>
+    <string name="chk_touch_hid">ADB 全场景触控</string>
+    <string name="chk_touch_a11y">无障碍节点点击</string>
+    <string name="touch_not_clickable">光标处没有可点击的控件（%1$s）</string>
+    <string name="touch_not_long_clickable">光标处没有可长按的控件（%1$s）</string>
+    <string name="touch_not_scrollable">光标处没有可滚动的列表</string>
+    <string name="touch_drag_needs_adb">按住拖拽需开启“增强 · ADB 调试”</string>
 </resources>

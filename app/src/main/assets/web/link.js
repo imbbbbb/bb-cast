@@ -3,7 +3,7 @@ import { LANG } from './i18n.js';
 
 // 网页与电视之间的实时连接：收电视推送的状态，断线后自动重连。需要先完成授权（auth.js）。
 // onState(state)：收到电视状态（type = "state"）；onStatus(connected)：连接建立或断开。
-export function connect(onState, onStatus) {
+export function connect(onState, onStatus, onEvent) {
   let ws = null;
   let delay = 1000;
   let timer = null;
@@ -16,6 +16,7 @@ export function connect(onState, onStatus) {
     ws.onmessage = e => {
       const msg = JSON.parse(e.data);
       if (msg.type === 'state') onState(msg);
+      else onEvent?.(msg);
     };
     ws.onclose = e => {
       // 本设备在电视上被移除：清掉令牌，刷新后重新授权

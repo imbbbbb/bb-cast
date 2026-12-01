@@ -9,13 +9,13 @@ English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.i
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions, which you can turn off (see [Online updates](#online-updates)).
 
-Current version: `1.0.0`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.1.0`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
 - **Push and install**: choose APK files on your phone, or drag them onto the web page on your computer, several at once. The TV first asks "Receive xx.apk?"; the upload starts only after you accept, then Android shows its install prompt. Both the web page and the TV keep a history with progress, results and the reason for any failure (older version, signature conflict, not enough storage, cancelled…). Installed apps can be opened with one click.
 - **Remote typing**: when you open a text field on the TV, the BB Cast keyboard appears and the web page switches to "Input". What you type on your phone, including Chinese, appears in the TV's text field as you type. You can also type with the TV remote (or by touch on touchscreen devices) on the BB Cast keyboard (pinyin, English, symbols), and switch back to the system keyboard with the globe key.
-- **Remote control**: D-pad, OK, Back, Home, Menu, volume, mute, TV settings and standby; hold the D-pad or volume keys to repeat. On a computer you can use the keyboard. The remote page shows a periodically refreshed screenshot of what's on the TV (requires Android 11+ and the Accessibility service).
+- **Remote control**: D-pad, OK, Back, Home, Menu, volume, mute, TV settings and standby; hold the D-pad or volume keys to repeat. Switch the remote tab to **Trackpad** for a translucent dot cursor (slide to move, tap to click, two-finger scroll, press-and-hold; supports full-screen touch and press-and-drag under ADB debugging, and accessibility node clicks in other modes for sideloaded phone apps). On a computer you can use both the keyboard and mouse. The remote page shows a periodically refreshed screenshot of what's on the TV (requires Android 11+ and the Accessibility service).
 - **Several TVs**: when more than one TV on your network runs BB Cast, you can switch between them on the web page.
 - **Device authorization**: scanning the QR code on the TV lets you in right away. A new device that types the address by hand must be allowed on the TV. Allowed devices are remembered and can be removed in the TV settings.
 - **Self-check and diagnostics**: the self-check page on the TV lists whether each feature works and why not, and jumps to the setting that fixes it. From the web page you can export a diagnostics file with the TV brand and model, Android version, the state of the input method, accessibility and other settings, the self-check results and logs. Private details are removed on export (TV name, Wi-Fi name and device names become `<名称>`, IP addresses keep only the first two parts, no tokens, keys or password-field content), so you can attach it to a GitHub issue as is.
@@ -91,7 +91,7 @@ You don't need "Remote start"; BB Cast doesn't use it, and leaving it off saves 
 2. In Developer options, turn on "USB debugging".
 3. BB Cast Settings › Remote mode › Enhanced › ADB debugging. The TV asks "Allow USB debugging?": check "Always allow from this computer" and press Allow. You won't be asked again after restarting the TV.
 
-BB Cast connects to the TV's own debugging port 5555 and only runs a few fixed commands: sending remote keys, enabling its own input method, and turning its own accessibility service back on. Phones and tablets don't open port 5555 by default; run `adb tcpip 5555` once from a computer.
+BB Cast connects to the TV's own debugging port 5555 and only runs a few fixed commands: sending remote keys and touch coordinates, enabling its own input method, and turning its own accessibility service back on. Phones and tablets don't open port 5555 by default; run `adb tcpip 5555` once from a computer.
 
 ## The web page won't open on my phone
 
@@ -105,7 +105,7 @@ The "Can't open it?" panel next to the QR code on the TV says the same:
 ## Known limitations
 
 - **Apps with their own keyboard**: some video apps draw their own keyboard instead of using the system input method, so remote typing doesn't work there. In such apps the web page keeps saying "No input field open on the TV yet"; type with the TV remote instead.
-- **Standard mode coverage**: Standard mode sends keys through the input method and accessibility, so the D-pad may not work in some dialogs, overlays and video players. Use Enhanced mode for full coverage.
+- **Standard mode coverage**: Standard mode sends keys through the input method and accessibility, so the D-pad may not work in some dialogs, overlays and video players; without ADB debugging, the trackpad clicks and scrolls via accessibility nodes and doesn't support press-and-drag or custom-drawn canvases (the web page notifies you right away). Use "Enhanced · ADB debugging" for full coverage and press-and-drag.
 - **Screenshots**: need Android 11 or later and the accessibility service. Copy-protected video shows as black. Screenshots are at least about 1 second apart.
 - **Play / pause**: most video apps ignore media keys; press OK to play and pause (like Sony's own remote).
 - **Voice input**: with BB Cast as the default input method, switch to the system keyboard with the globe key to use voice input.
@@ -138,10 +138,10 @@ Kotlin sources are in `app/src/main/java/com/bbcast/tv/`, the TV web page in `ap
 |---|---|---|
 | Foreground service | `ServerService.kt`, `BootReceiver.kt` | Ktor (CIO) web server and all endpoints; starts at boot and after updates |
 | Device authorization | `Auth.kt`, `web/auth.js` | QR pairing key (`#k=…`) or approval on the TV; every endpoint except `/`, `/web/*` and pairing needs a token; the Host header must be a local address |
-| Live connection | `Clients.kt`, `TvState.kt`, `web/link.js` | WebSocket `/ws`; the TV pushes its state when it changes; disconnected phones are dropped within 9 seconds |
+| Live connection | `Clients.kt`, `TvState.kt`, `web/link.js` | WebSocket `/ws`; the TV pushes its state when it changes and receives trackpad frames; disconnected phones are dropped within 9 seconds |
 | Pushing | `Pushes.kt` | Batch confirmation on the TV, streamed upload, PackageInstaller sessions one at a time; history in `files/pushes.json` |
 | TV keyboard and pinyin | `BbIme.kt`, `Keyboard.kt`, `Pinyin.kt`, `cpp/` | Input method service; AOSP PinyinIME engine via JNI |
-| Remote control | `Remote.kt`, `Keys.kt`, `Ircc.kt`, `BbAccessibilityService.kt` | Key whitelist (`Key` enum); channels: accessibility, input method, local ADB, Sony IP control |
+| Remote control & trackpad | `Remote.kt`, `Keys.kt`, `Mouse.kt`, `Ircc.kt`, `BbAccessibilityService.kt` | Key whitelist (`Key` enum); unified translucent dot cursor; D-pad & trackpad channels: accessibility, input method, local ADB (full-screen touch, scroll & drag), Sony IP control |
 | Several TVs | `Peers.kt` | NSD `_bbcast._tcp` |
 | TV screens | `MainActivity`, `GuideActivity`, `SettingsActivity`, `CheckActivity`, `Setup.kt`, `Checks.kt`, `Ui.kt` | Built for 960×540 dp and scaled down on smaller screens |
 | Diagnostics | `Diag.kt`, `Checks.kt`, `Privacy.kt` | `GET /api/diag` exports device, settings and app state with private details removed |

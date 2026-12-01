@@ -137,11 +137,19 @@ object Checks {
             }
         }
         val ircc = s(R.string.mode_ircc)
+        val touch = when {
+            !accessibilityOn -> Item(s(R.string.chk_touch), State.BAD, s(R.string.chk_needs_a11y), accessibilityFix)
+            Remote.mode() == Remote.Mode.ADB && Remote.connecting -> Item(s(R.string.chk_touch), State.WARN, s(R.string.chk_connecting), f.remoteFix)
+            Remote.mode() == Remote.Mode.ADB && Remote.error != null -> Item(s(R.string.chk_touch), State.BAD, Remote.error!!.text(ctx), f.remoteFix)
+            Remote.mode() == Remote.Mode.ADB -> Item(s(R.string.chk_touch), State.OK, s(R.string.chk_touch_hid))
+            else -> Item(s(R.string.chk_touch), State.OK, s(R.string.chk_touch_a11y))
+        }
         val channels = listOf(
             needsAccessibility(R.string.chk_global),
             if (Build.VERSION.SDK_INT < 33) Item(s(R.string.chk_a11y_dpad), State.BAD, s(R.string.chk_needs_a13)) else needsAccessibility(R.string.chk_a11y_dpad),
             needsAccessibility(R.string.chk_focus_nav),
             if (imeIsOurs) Item(s(R.string.chk_ime_keys), State.OK) else Item(s(R.string.chk_ime_keys), State.BAD, s(R.string.chk_not_default)),
+            touch,
             enhanced(ircc, Remote.Mode.IRCC, Item(ircc, State.INFO, s(if (Remote.sony) R.string.chk_unused else R.string.chk_sony_only))),
             enhanced("ADB", Remote.Mode.ADB, Item("ADB", State.INFO, s(if (adbOn) R.string.chk_adb_on_unused else R.string.chk_adb_off))),
         )

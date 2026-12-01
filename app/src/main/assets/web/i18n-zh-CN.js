@@ -98,4 +98,9 @@ export default {
   install: "安装",
   no_launcher: "这个应用没有桌面入口",
   contact_author: "联系作者",
+  rm_keys: "按键",
+  rm_touch: "触控",
+  touch_hint: "滑动移动 · 轻点确定 · 双指滚动 · 长按",
+  touch_desk_hint: "移动指针 · 左键点击或拖拽 · 滚轮滚动 · 右键返回",
+  touch_no_effect: "此处触控未生效",
 };

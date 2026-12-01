@@ -136,7 +136,7 @@
     const metaEl = document.getElementById('relMeta');
     const shaRow = document.getElementById('shaRow');
     const shaVal = document.getElementById('shaVal');
-    const cacheKey = 'bbcast-rel-v1';
+    const cacheKey = 'bbcast-rel-v2';
 
     let data = null;
     try {

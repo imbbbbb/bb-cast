@@ -340,4 +340,11 @@
     <string name="upd_err_package">BB Cast のパッケージではありません</string>
     <string name="upd_err_version">現在より新しくありません</string>
     <string name="push_play_protect">Google Play プロテクトによりブロックされました</string>
+    <string name="chk_touch">トラックパッド</string>
+    <string name="chk_touch_hid">ADB 全画面タッチ</string>
+    <string name="chk_touch_a11y">ユーザー補助ノードクリック</string>
+    <string name="touch_not_clickable">カーソル位置にクリックできる要素がありません（%1$s）</string>
+    <string name="touch_not_long_clickable">カーソル位置に長押しできる要素がありません（%1$s）</string>
+    <string name="touch_not_scrollable">カーソル位置にスクロールできる領域がありません</string>
+    <string name="touch_drag_needs_adb">長押しドラッグには「拡張 · ADB デバッグ」が必要です</string>
 </resources>

@@ -98,4 +98,9 @@ export default {
   install: "설치",
   no_launcher: "이 앱에는 실행 아이콘이 없음",
   contact_author: "개발자 연락",
+  rm_keys: "버튼",
+  rm_touch: "트랙패드",
+  touch_hint: "밀어서 이동 · 탭하여 확인 · 두 손가락 스크롤",
+  touch_desk_hint: "이동 · 좌클릭/드래그 · 휠 스크롤 · 우클릭 뒤로",
+  touch_no_effect: "여기서는 터치가 동작하지 않았음",
 };

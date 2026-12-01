@@ -20,8 +20,8 @@ android {
         applicationId = "com.bbcast.tv"
         minSdk = 28
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.0.0"
+        versionCode = 32
+        versionName = "1.1.0"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // 在线升级读取的版本文件；本地测试时用 -Pbbcast.updateUrl=… 指向测试服务器
         val updateUrl = providers.gradleProperty("bbcast.updateUrl").orNull

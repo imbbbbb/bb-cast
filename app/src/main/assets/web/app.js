@@ -46,15 +46,24 @@ $$('.diag').forEach(a => a.href = '/api/diag?' + tokenQuery());
 // 不看 UA：iPad 的 Safari 会报成 Mac，电脑窗口拖窄后 UA 也不变
 const deskQuery = matchMedia('(min-width: 900px) and (pointer: fine)');
 const isDesk = () => deskQuery.matches;
-deskQuery.addEventListener('change', () => document.body.classList.toggle('desk', isDesk()));
+const tpad = $('#tpad');
+const syncTpadHint = () => { tpad.dataset.hint = t(isDesk() ? 'touch_desk_hint' : 'touch_hint'); };
+deskQuery.addEventListener('change', () => { document.body.classList.toggle('desk', isDesk()); syncTpadHint(); });
 document.body.classList.toggle('desk', isDesk());
+syncTpadHint();
 
 let page;
+let rmode = 'keys';
+let ws = null;
 function go(p) {
+  const wasRemote = page === 'remote';
   page = p;
   for (const s of $$('.panel')) s.classList.toggle('on', s.id === 'p-' + p);
   for (const b of $$('[data-page]')) b.setAttribute('aria-selected', b.dataset.page === p);
   renderTitle();
+  if (rmode === 'touch' && p !== (wasRemote ? 'remote' : '')) {
+    ws?.send({ type: 'mouse', op: p === 'remote' ? 'open' : 'close' });
+  }
   // 电脑版遥控页常驻截屏大图，进来先截一张
   if (p === 'remote' && !lastShot && shotOk()) shoot();
 }
@@ -121,6 +130,7 @@ function render() {
     e.className = 'mode' + (standard ? ' std' : enhancedDown ? ' warn' : '');
   }
   $('#pad').classList.toggle('dim', standard ? !tv.imeIsOurs && !tv.accessibilityOn : enhancedDown);
+  tpad.classList.toggle('dim', !tv.accessibilityOn || (r.mode === 'ADB' && enhancedDown));
   $('.rk[data-key=MENU]').classList.toggle('dim', standard ? !tv.imeIsOurs : enhancedDown);
   $('#power').classList.toggle('dim', standard ? !tv.accessibilityOn : enhancedDown);
   for (const k of ['BACK', 'HOME']) $(`.rk[data-key=${k}]`).classList.toggle('dim', !tv.accessibilityOn);
@@ -148,7 +158,11 @@ function render() {
   if (page === 'remote' && !lastShot && shotOk()) shoot();
 }
 
-connect(s => { tv = s; render(); }, c => { online = c; render(); });
+ws = connect(
+  s => { tv = s; render(); },
+  c => { online = c; render(); if (c && page === 'remote' && rmode === 'touch') ws.send({ type: 'mouse', op: 'open' }); },
+  m => { if (m.type === 'mouseError') mouseFailed(m.reason); },
+);
 
 // ---------- 遥控 ----------
 // 遥控面板底部的提示：功能受限时常驻
@@ -177,6 +191,12 @@ function keyFailed(reason) {
   flash(tv?.remote.mode === 'STANDARD'
     ? [t('std_unavailable'), t('std_unavailable_note', reason)]
     : [t('key_no_effect'), reason]);
+}
+function mouseFailed(reason) {
+  if (tv?.remote.mode !== 'STANDARD' && tv?.remote.error) return;
+  flash(tv?.remote.mode === 'STANDARD'
+    ? [t('std_unavailable'), t('std_unavailable_note', reason)]
+    : [t('touch_no_effect'), reason]);
 }
 
 // 按键依次发送，保证不乱序、不丢键；只有长按连发时，前一个还没发完就跳过这一次，松手后不会继续移动
@@ -223,6 +243,170 @@ for (const b of $$('[data-key]')) {
   b.addEventListener('click', e => { if (e.detail === 0) key(k); });
 }
 $('#toInput').onclick = () => go('input');
+
+// ---------- 触控板（虚拟鼠标） ----------
+function setRmode(m) {
+  if (rmode === m) return;
+  rmode = m;
+  $('#p-remote').classList.toggle('touch', m === 'touch');
+  $('#pad').hidden = m === 'touch';
+  tpad.hidden = m !== 'touch';
+  for (const b of $$('[data-rmode]')) b.setAttribute('aria-selected', b.dataset.rmode === m);
+  ws.send({ type: 'mouse', op: m === 'touch' ? 'open' : 'close' });
+}
+$$('[data-rmode]').forEach(b => b.onclick = () => setRmode(b.dataset.rmode));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && rmode === 'touch') ws.send({ type: 'mouse', op: 'close' });
+});
+
+// 封锁浏览器长按复制/选择菜单与图片拖拽
+for (const ev of ['contextmenu', 'selectstart', 'dragstart']) {
+  tpad.addEventListener(ev, e => e.preventDefault());
+}
+
+let pendX = 0, pendY = 0, pendScroll = 0, rafId = 0;
+function flushMouse() {
+  rafId = 0;
+  const dx = Math.trunc(pendX), dy = Math.trunc(pendY);
+  if (dx || dy) {
+    pendX -= dx; pendY -= dy;
+    ws.send({ type: 'mouse', op: 'move', dx, dy });
+  }
+  if (pendScroll) {
+    const s = pendScroll; pendScroll = 0;
+    ws.send({ type: 'mouse', op: 'scroll', dy: s });
+  }
+}
+function queueMove(dx, dy) {
+  pendX += dx; pendY += dy;
+  if (!rafId) rafId = requestAnimationFrame(flushMouse);
+}
+function queueScroll(step) {
+  pendScroll += step;
+  if (!rafId) rafId = requestAnimationFrame(flushMouse);
+}
+function setSpot(cx, cy) {
+  const r = tpad.getBoundingClientRect();
+  tpad.style.setProperty('--tx', `${cx - r.left}px`);
+  tpad.style.setProperty('--ty', `${cy - r.top}px`);
+}
+
+let tState = null;
+tpad.addEventListener('touchstart', e => {
+  e.preventDefault();
+  tpad.classList.add('active');
+  if (e.touches.length === 1 && !tState) {
+    const p = e.touches[0];
+    setSpot(p.clientX, p.clientY);
+    const now = performance.now();
+    tState = {
+      id: p.identifier, startX: p.clientX, startY: p.clientY, lastX: p.clientX, lastY: p.clientY,
+      startT: now, lastT: now, moved: false, multi: false, holding: false, scrollAcc: 0,
+      holdTimer: setTimeout(() => {
+        if (!tState || tState.moved || tState.multi) return;
+        tState.holding = true;
+        tpad.classList.add('holding');
+        navigator.vibrate?.(12);
+        ws.send({ type: 'mouse', op: 'down' });
+      }, 350),
+    };
+  } else if (e.touches.length >= 2) {
+    clearTimeout(tState?.holdTimer);
+    if (tState?.holding) { ws.send({ type: 'mouse', op: 'up' }); tpad.classList.remove('holding'); }
+    const avgY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    tState = { ...(tState ?? {}), multi: true, moved: true, holding: false, lastAvgY: avgY, scrollAcc: 0, holdTimer: 0 };
+  }
+}, { passive: false });
+
+tpad.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!tState) return;
+  if (e.touches.length >= 2 || tState.multi) {
+    if (e.touches.length >= 2) {
+      const avgY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      tState.scrollAcc += avgY - (tState.lastAvgY ?? avgY);
+      tState.lastAvgY = avgY;
+      const steps = Math.trunc(tState.scrollAcc / 26);
+      if (steps) { tState.scrollAcc -= steps * 26; queueScroll(steps); }
+    }
+    return;
+  }
+  const p = [...e.touches].find(x => x.identifier === tState.id) ?? e.touches[0];
+  setSpot(p.clientX, p.clientY);
+  const rawDx = p.clientX - tState.lastX, rawDy = p.clientY - tState.lastY;
+  const now = performance.now(), dt = Math.max(8, now - tState.lastT);
+  tState.lastX = p.clientX; tState.lastY = p.clientY; tState.lastT = now;
+  if (!tState.moved && Math.hypot(p.clientX - tState.startX, p.clientY - tState.startY) >= 7) {
+    tState.moved = true;
+    clearTimeout(tState.holdTimer);
+  }
+  if (tState.moved || tState.holding) {
+    const gain = Math.min(4.2, 1.35 + (Math.hypot(rawDx, rawDy) / dt) * 1.55);
+    queueMove(rawDx * gain, rawDy * gain);
+  }
+}, { passive: false });
+
+for (const ev of ['touchend', 'touchcancel']) {
+  tpad.addEventListener(ev, e => {
+    e.preventDefault();
+    if (e.touches.length > 0) return;
+    tpad.classList.remove('active', 'holding');
+    if (!tState) return;
+    const st = tState; tState = null;
+    clearTimeout(st.holdTimer);
+    if (rafId) { cancelAnimationFrame(rafId); flushMouse(); }
+    if (ev === 'touchcancel') {
+      if (st.holding) ws.send({ type: 'mouse', op: 'up' });
+      return;
+    }
+    if (st.holding) ws.send({ type: 'mouse', op: 'up' });
+    else if (!st.multi && !st.moved && performance.now() - st.startT < 350) ws.send({ type: 'mouse', op: 'click' });
+  }, { passive: false });
+}
+
+// 电脑版鼠标在触控板内操作：移动指针、左键点击与拖拽、滚轮、右键返回
+let lastMouse = null, mouseDown = null, wheelAcc = 0;
+tpad.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  setSpot(e.clientX, e.clientY);
+  tpad.classList.add('active');
+  const dx = e.movementX || (lastMouse ? e.clientX - lastMouse.x : 0);
+  const dy = e.movementY || (lastMouse ? e.clientY - lastMouse.y : 0);
+  lastMouse = { x: e.clientX, y: e.clientY };
+  if (mouseDown && !mouseDown.dragged && Math.hypot(e.clientX - mouseDown.x, e.clientY - mouseDown.y) >= 5) {
+    mouseDown.dragged = true;
+    tpad.classList.add('holding');
+    ws.send({ type: 'mouse', op: 'down' });
+  }
+  if (dx || dy) queueMove(dx * 1.8, dy * 1.8);
+});
+tpad.addEventListener('pointerleave', e => {
+  if (e.pointerType !== 'mouse') return;
+  lastMouse = null;
+  tpad.classList.remove('active', 'holding');
+  if (mouseDown?.dragged) ws.send({ type: 'mouse', op: 'up' });
+  mouseDown = null;
+});
+tpad.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse') return;
+  e.preventDefault();
+  lastMouse = { x: e.clientX, y: e.clientY };
+  if (e.button === 2) { key('BACK'); return; }
+  if (e.button === 0) mouseDown = { x: e.clientX, y: e.clientY, dragged: false };
+});
+tpad.addEventListener('pointerup', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || !mouseDown) return;
+  if (rafId) { cancelAnimationFrame(rafId); flushMouse(); }
+  if (mouseDown.dragged) { tpad.classList.remove('holding'); ws.send({ type: 'mouse', op: 'up' }); }
+  else ws.send({ type: 'mouse', op: 'click' });
+  mouseDown = null;
+});
+tpad.addEventListener('wheel', e => {
+  e.preventDefault();
+  wheelAcc += e.deltaY;
+  const steps = Math.trunc(wheelAcc / 40);
+  if (steps) { wheelAcc -= steps * 40; queueScroll(-steps); }
+}, { passive: false });
 
 // 电脑版：在遥控页直接用键盘控制电视；光标在输入框里时不触发
 const KEYMAP = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Enter: 'OK', Escape: 'BACK', ' ': 'OK' };

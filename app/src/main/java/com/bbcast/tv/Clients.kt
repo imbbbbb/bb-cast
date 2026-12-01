@@ -1,10 +1,15 @@
 package com.bbcast.tv
 
+import android.os.SystemClock
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** 已连接的网页（每个打开的页面一条 WebSocket），都属于某台已授权设备。 */
@@ -26,12 +31,50 @@ object Clients {
         clients.add(client)
         Diag.log("网页已连接：${device.name}，共 $count 台")
         broadcast()
+        var lastMoveErrAt = 0L
         try {
             for (frame in session.incoming) {
-                // 网页到电视的请求走 HTTP 接口，WebSocket 只用于保持连接和服务端主动推送状态
+                if (frame !is Frame.Text) continue
+                val msg = try { JSONObject(frame.readText()) } catch (_: Exception) { continue }
+                if (msg.optString("type") != "mouse") continue
+                val op = msg.optString("op")
+                val start = SystemClock.elapsedRealtime()
+                try {
+                    val logged = withContext(Dispatchers.IO) {
+                        when (op) {
+                            "open" -> { try { Mouse.open(App.ctx) } catch (_: KeyFailed) {}; null }
+                            "close" -> { Mouse.close(); null }
+                            "move" -> { Mouse.move(App.ctx, msg.optInt("dx"), msg.optInt("dy")); null }
+                            "click" -> "TOUCH_CLICK" to Mouse.click(App.ctx)
+                            "down" -> { Mouse.down(App.ctx); null }
+                            "up" -> Mouse.up(App.ctx)?.let { "TOUCH_HOLD" to it }
+                            "scroll" -> Mouse.scroll(App.ctx, msg.optInt("dy")).takeIf { it.isNotEmpty() }?.let { "TOUCH_SCROLL" to it }
+                            else -> null
+                        }
+                    }
+                    if (logged != null) {
+                        val ms = SystemClock.elapsedRealtime() - start
+                        val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
+                        Diag.key("${logged.first} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ${logged.second}")
+                    }
+                } catch (e: KeyFailed) {
+                    val now = SystemClock.elapsedRealtime()
+                    val isDragErr = e.msg.id == R.string.touch_drag_needs_adb
+                    if (op != "move" || isDragErr) {
+                        val ms = now - start
+                        val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
+                        Diag.key("TOUCH_${op.uppercase()} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ✗ ${e.message}")
+                    }
+                    if (op != "move" || isDragErr || now - lastMoveErrAt > 1500) {
+                        lastMoveErrAt = now
+                        val reason = e.msg.text(Lang.ctx(App.ctx, lang))
+                        session.outgoing.trySend(Frame.Text(JSONObject().put("type", "mouseError").put("touch", true).put("reason", reason).toString()))
+                    }
+                }
             }
         } finally {
             clients.remove(client)
+            if (clients.isEmpty()) Mouse.close()
             Diag.log("网页已断开：${device.name}，共 $count 台")
             if (!online(device.token)) Pushes.deviceGone(device.token)
             broadcast()

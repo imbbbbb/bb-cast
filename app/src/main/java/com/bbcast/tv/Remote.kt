@@ -34,6 +34,7 @@ object Remote {
     fun mode(): Mode = Mode.valueOf(prefs().getString("remoteMode", Mode.STANDARD.name)!!)
 
     fun setMode(mode: Mode) {
+        Mouse.close()
         prefs().edit().putString("remoteMode", mode.name).apply()
         Diag.log("遥控方式改为 ${Lang.log(mode.label)}")
         error = null
@@ -98,6 +99,15 @@ object Remote {
             changed()
             throw KeyFailed(Msg(R.string.remote_down, error!!))
         }
+    }
+
+    /** ADB 通道中途断开时同步标记增强模式错误并广播，与 send 保持一致 */
+    fun adbFailed(e: Exception): KeyFailed {
+        if (e is KeyFailed) return e
+        error = reason(Mode.ADB, e)
+        Diag.result("增强模式", "${Lang.log(Mode.ADB.label)}：${Lang.log(error!!)}")
+        changed()
+        return KeyFailed(Msg(R.string.remote_down, error!!))
     }
 
     /** 把连接异常换成用户能照着做的一句话；认不出的保留原文 */

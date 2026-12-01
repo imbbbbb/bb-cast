@@ -34,6 +34,15 @@ for (const lang of langs) {
         const wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
         if (wide) { failed++; console.log(`✗ ${lang} 手机版 ${page} 页出现横向滚动条`); }
       }
+      if (page === 'remote') {
+        await p.click('[data-rmode=touch]');
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: `${OUT}/${lang}-${kind}-remote-touch.png`, fullPage: true });
+        if (kind === 'phone') {
+          const wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+          if (wide) { failed++; console.log(`✗ ${lang} 手机版 remote-touch 页出现横向滚动条`); }
+        }
+      }
     }
     await ctx.close();
   }

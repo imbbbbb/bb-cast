@@ -340,4 +340,11 @@
     <string name="upd_err_package">BB Cast 패키지가 아님</string>
     <string name="upd_err_version">현재 버전보다 새롭지 않음</string>
     <string name="push_play_protect">Google Play 프로텍트가 차단함</string>
+    <string name="chk_touch">트랙패드</string>
+    <string name="chk_touch_hid">ADB 전체 화면 터치</string>
+    <string name="chk_touch_a11y">접근성 노드 클릭</string>
+    <string name="touch_not_clickable">커서 위치에 클릭 가능한 항목이 없음(%1$s)</string>
+    <string name="touch_not_long_clickable">커서 위치에 길게 누를 수 있는 항목이 없음(%1$s)</string>
+    <string name="touch_not_scrollable">커서 위치에 스크롤 가능한 영역이 없음</string>
+    <string name="touch_drag_needs_adb">길게 눌러 드래그하려면 \"향상 · ADB 디버깅\"이 필요합니다</string>
 </resources>

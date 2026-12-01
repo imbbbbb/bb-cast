@@ -98,4 +98,9 @@ export default {
   install: "Install",
   no_launcher: "This app has no launcher icon",
   contact_author: "Contact",
+  rm_keys: "Buttons",
+  rm_touch: "Trackpad",
+  touch_hint: "Slide to move · Tap OK · 2-finger scroll · Hold",
+  touch_desk_hint: "Move pointer · Left-click or drag · Scroll wheel · Right-click Back",
+  touch_no_effect: "Touch action had no effect",
 };

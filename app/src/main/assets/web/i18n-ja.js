@@ -98,4 +98,9 @@ export default {
   install: "インストール",
   no_launcher: "このアプリにはホーム画面のアイコンがありません",
   contact_author: "作者に連絡",
+  rm_keys: "ボタン",
+  rm_touch: "タッチ",
+  touch_hint: "スライドで移動 ・ タップで決定 ・ 2本指スクロール",
+  touch_desk_hint: "移動 ・ 左クリック/ドラッグ ・ ホイール ・ 右クリックで戻る",
+  touch_no_effect: "ここでは操作できませんでした",
 };
