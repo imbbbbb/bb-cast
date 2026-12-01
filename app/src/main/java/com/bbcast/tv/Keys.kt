@@ -73,12 +73,15 @@ object Keys {
 object Adb {
     private var dadb: Dadb? = null
 
-    fun keyevent(ctx: Context, code: Int) = run(ctx, "input keyevent $code")
+    /** Android 13+ 支持 cmd input 直调系统服务；Android 9–12 上 cmd input 无实现且静默返回退出码 0，必须调 input */
+    private val cmdInput get() = Build.VERSION.SDK_INT >= 33
 
-    fun tap(ctx: Context, x: Int, y: Int) = run(ctx, "(cmd input tap $x $y 2>/dev/null || input tap $x $y)")
+    fun keyevent(ctx: Context, code: Int) = run(ctx, if (cmdInput) "cmd input keyevent $code" else "input keyevent $code")
+
+    fun tap(ctx: Context, x: Int, y: Int) = run(ctx, if (cmdInput) "cmd input tap $x $y" else "input tap $x $y")
 
     fun swipe(ctx: Context, x1: Int, y1: Int, x2: Int, y2: Int, ms: Int) =
-        run(ctx, "(cmd input swipe $x1 $y1 $x2 $y2 $ms 2>/dev/null || input swipe $x1 $y1 $x2 $y2 $ms)")
+        run(ctx, if (cmdInput) "cmd input swipe $x1 $y1 $x2 $y2 $ms" else "input swipe $x1 $y1 $x2 $y2 $ms")
 
     /** 打开长连接 shell 流用于按住拖拽连续坐标事件（仅由 Mouse 写入固定整数坐标） */
     @Synchronized

@@ -8,23 +8,30 @@ import android.os.Looper
 import android.view.WindowManager
 import dadb.AdbShellStream
 import kotlin.concurrent.thread
+import kotlin.math.hypot
 
 /**
  * 触控板双轨控制器：
  * 两种模式统一由 BbAccessibilityService 渲染 iPadOS 风格半透明圆点光标（不再唤出安卓系统老式硬件黑箭头）；
- * - 遥控方式为“增强 · ADB 调试”且已连接时，通过本机 ADB 注入全场景坐标点击、滑动滚轮与按住拖拽；
+ * - 遥控方式为“增强 · ADB 调试”且已连接时，通过本机 ADB 注入全场景坐标点击、滑动滚轮与按住拖拽
+ *   （Android 13+ 走 cmd input motionevent 实时拖拽；Android 9–12 走 input tap / swipe 兼容长按与拖拽，并合并滚动积压）；
  * - 其余方式（标准、索尼 IP 控制）通过无障碍交互窗口树坐标命中执行点击、长按与列表滚动。
  * 离开触控面板、网页断开或闲置 15 秒无操作时自动释放连接并淡出圆点光标。
  */
 object Mouse {
     private const val IDLE_MS = 15_000L
+    private val streamDrag get() = Build.VERSION.SDK_INT >= 33
 
     private var dragShell: AdbShellStream? = null
     private var x = -1f
     private var y = -1f
+    private var downX = 0
+    private var downY = 0
     private var holdingAdb = false
     private var holdingA11y = false
     private var draggedA11y = false
+    private var scrolling = false
+    private var pendingScroll = 0
 
     private val main = Handler(Looper.getMainLooper())
     private val idleTask = Runnable { thread { close() } }
@@ -59,21 +66,26 @@ object Mouse {
         val px = x.toInt()
         val py = y.toInt()
         a11y.moveCursor(px, py)
-        if (adb && holdingAdb) {
+        if (adb && holdingAdb && streamDrag) {
             writeDrag(ctx, "MOVE", px, py)
         }
     }
 
-    @Synchronized
     fun click(ctx: Context): String {
-        touchIdle()
-        val adb = checkMode()
-        val a11y = a11y()
-        ensureCoords(ctx)
-        val px = x.toInt()
-        val py = y.toInt()
-        a11y.moveCursor(px, py)
-        a11y.pulseCursor()
+        val adb: Boolean
+        val a11y: BbAccessibilityService
+        val px: Int
+        val py: Int
+        synchronized(this) {
+            touchIdle()
+            adb = checkMode()
+            a11y = a11y()
+            ensureCoords(ctx)
+            px = x.toInt()
+            py = y.toInt()
+            a11y.moveCursor(px, py)
+            a11y.pulseCursor()
+        }
         return if (adb) {
             try {
                 Adb.tap(ctx, px, py)
@@ -98,61 +110,111 @@ object Mouse {
         a11y.setCursorHolding(true)
         if (adb) {
             holdingAdb = true
-            writeDrag(ctx, "DOWN", px, py)
+            downX = px
+            downY = py
+            if (streamDrag) writeDrag(ctx, "DOWN", px, py)
         } else {
             holdingA11y = true
             draggedA11y = false
         }
     }
 
-    @Synchronized
     fun up(ctx: Context): String? {
-        touchIdle()
-        val adb = checkMode()
-        BbAccessibilityService.instance?.setCursorHolding(false)
-        return if (adb) {
-            if (!holdingAdb) return null
-            holdingAdb = false
-            val px = x.toInt()
-            val py = y.toInt()
-            writeDrag(ctx, "UP", px, py)
-            "ADB 按住释放 @($px,$py)"
-        } else {
-            if (!holdingA11y) return null
-            val dragged = draggedA11y
-            holdingA11y = false
-            draggedA11y = false
-            if (dragged) return null
-            val a11y = a11y()
-            ensureCoords(ctx)
-            a11y.pulseCursor()
-            a11y.longClickAt(x.toInt(), y.toInt())
+        val adb: Boolean
+        val sx: Int
+        val sy: Int
+        val ux: Int
+        val uy: Int
+        synchronized(this) {
+            touchIdle()
+            adb = checkMode()
+            BbAccessibilityService.instance?.setCursorHolding(false)
+            if (adb) {
+                if (!holdingAdb) return null
+                holdingAdb = false
+                sx = downX
+                sy = downY
+                ux = x.toInt()
+                uy = y.toInt()
+                if (streamDrag) {
+                    writeDrag(ctx, "UP", ux, uy)
+                    return "ADB 按住释放 @($ux,$uy)"
+                }
+            } else {
+                if (!holdingA11y) return null
+                val dragged = draggedA11y
+                holdingA11y = false
+                draggedA11y = false
+                if (dragged) return null
+                val a11y = a11y()
+                ensureCoords(ctx)
+                a11y.pulseCursor()
+                return a11y.longClickAt(x.toInt(), y.toInt())
+            }
         }
+        val moved = hypot((ux - sx).toDouble(), (uy - sy).toDouble()) >= 12.0
+        try {
+            if (moved) Adb.swipe(ctx, sx, sy, ux, uy, 260) else Adb.swipe(ctx, ux, uy, ux, uy, 600)
+        } catch (e: Exception) {
+            throw Remote.adbFailed(e)
+        }
+        return if (moved) "ADB 按住释放 @($sx,$sy)->($ux,$uy)" else "ADB 按住释放 @($ux,$uy)"
     }
 
-    @Synchronized
     fun scroll(ctx: Context, dy: Int): String {
-        touchIdle()
-        val step = dy.coerceIn(-20, 20)
-        if (step == 0) return ""
-        val adb = checkMode()
-        val a11y = a11y()
-        val (_, h) = ensureCoords(ctx)
-        val px = x.toInt()
-        val py = y.toInt()
-        a11y.moveCursor(px, py)
-        return if (adb) {
-            val dist = (step * 56).coerceIn(-360, 360)
-            val y1 = (py - dist / 2).coerceIn(0, h - 1)
-            val y2 = (py + dist / 2).coerceIn(0, h - 1)
-            try {
-                Adb.swipe(ctx, px, y1, px, y2, 110)
-            } catch (e: Exception) {
-                throw Remote.adbFailed(e)
+        val step0 = dy.coerceIn(-20, 20)
+        if (step0 == 0) return ""
+        val adb: Boolean
+        val a11y: BbAccessibilityService
+        val px: Int
+        val py: Int
+        synchronized(this) {
+            touchIdle()
+            adb = checkMode()
+            a11y = a11y()
+            ensureCoords(ctx)
+            px = x.toInt()
+            py = y.toInt()
+            a11y.moveCursor(px, py)
+            if (adb) {
+                pendingScroll = (pendingScroll + step0).coerceIn(-20, 20)
+                if (scrolling) return ""
+                scrolling = true
             }
-            "ADB 触控滚动 $step @($px,$py)"
-        } else {
-            a11y.scrollAt(px, py, step)
+        }
+        if (!adb) return a11y.scrollAt(px, py, step0)
+        var lastStep = 0
+        try {
+            while (true) {
+                val step: Int
+                val cx: Int
+                val cy: Int
+                val ch: Int
+                synchronized(this) {
+                    step = pendingScroll.coerceIn(-20, 20)
+                    pendingScroll = 0
+                    if (step == 0) {
+                        scrolling = false
+                        break
+                    }
+                    val (_, sh) = ensureCoords(ctx)
+                    cx = x.toInt()
+                    cy = y.toInt()
+                    ch = sh
+                }
+                lastStep = step
+                val dist = (step * 56).coerceIn(-360, 360)
+                val y1 = (cy - dist / 2).coerceIn(0, ch - 1)
+                val y2 = (cy + dist / 2).coerceIn(0, ch - 1)
+                try {
+                    Adb.swipe(ctx, cx, y1, cx, y2, 110)
+                } catch (e: Exception) {
+                    throw Remote.adbFailed(e)
+                }
+            }
+            return if (lastStep != 0) "ADB 触控滚动 $lastStep @($px,$py)" else ""
+        } finally {
+            synchronized(this) { scrolling = false }
         }
     }
 
@@ -167,7 +229,8 @@ object Mouse {
         synchronized(this) {
             holdingA11y = false
             draggedA11y = false
-            needUp = holdingAdb
+            pendingScroll = 0
+            needUp = holdingAdb && streamDrag
             holdingAdb = false
             ux = x.toInt().coerceAtLeast(0)
             uy = y.toInt().coerceAtLeast(0)
@@ -177,7 +240,7 @@ object Mouse {
         if (shell != null) {
             val cleanup = {
                 try {
-                    if (needUp) shell.write("(cmd input motionevent UP $ux $uy 2>/dev/null || input motionevent UP $ux $uy)\n")
+                    if (needUp) shell.write("cmd input motionevent UP $ux $uy\n")
                     shell.close()
                 } catch (_: Exception) {}
             }
@@ -199,7 +262,7 @@ object Mouse {
     private fun writeDrag(ctx: Context, action: String, px: Int, py: Int) {
         try {
             val s = dragShell ?: Adb.openShell(ctx).also { dragShell = it }
-            s.write("(cmd input motionevent $action $px $py 2>/dev/null || input motionevent $action $px $py)\n")
+            s.write("cmd input motionevent $action $px $py\n")
         } catch (e: Exception) {
             holdingAdb = false
             try { dragShell?.close() } catch (_: Exception) {}

@@ -32,44 +32,50 @@ object Clients {
         Diag.log("网页已连接：${device.name}，共 $count 台")
         broadcast()
         var lastMoveErrAt = 0L
+        fun execMouse(op: String, msg: JSONObject) {
+            val start = SystemClock.elapsedRealtime()
+            try {
+                val logged = when (op) {
+                    "open" -> { try { Mouse.open(App.ctx) } catch (_: KeyFailed) {}; null }
+                    "close" -> { Mouse.close(); null }
+                    "move" -> { Mouse.move(App.ctx, msg.optInt("dx"), msg.optInt("dy")); null }
+                    "click" -> "TOUCH_CLICK" to Mouse.click(App.ctx)
+                    "down" -> { Mouse.down(App.ctx); null }
+                    "up" -> Mouse.up(App.ctx)?.let { "TOUCH_HOLD" to it }
+                    "scroll" -> Mouse.scroll(App.ctx, msg.optInt("dy")).takeIf { it.isNotEmpty() }?.let { "TOUCH_SCROLL" to it }
+                    else -> null
+                }
+                if (logged != null) {
+                    val ms = SystemClock.elapsedRealtime() - start
+                    val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
+                    Diag.key("${logged.first} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ${logged.second}")
+                }
+            } catch (e: KeyFailed) {
+                val now = SystemClock.elapsedRealtime()
+                val isDragErr = e.msg.id == R.string.touch_drag_needs_adb
+                if (op != "move" || isDragErr) {
+                    val ms = now - start
+                    val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
+                    Diag.key("TOUCH_${op.uppercase()} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ✗ ${e.message}")
+                }
+                if (op != "move" || isDragErr || now - lastMoveErrAt > 1500) {
+                    lastMoveErrAt = now
+                    val reason = e.msg.text(Lang.ctx(App.ctx, lang))
+                    session.outgoing.trySend(Frame.Text(JSONObject().put("type", "mouseError").put("touch", true).put("reason", reason).toString()))
+                }
+            }
+        }
         try {
             for (frame in session.incoming) {
                 if (frame !is Frame.Text) continue
                 val msg = try { JSONObject(frame.readText()) } catch (_: Exception) { continue }
                 if (msg.optString("type") != "mouse") continue
                 val op = msg.optString("op")
-                val start = SystemClock.elapsedRealtime()
-                try {
-                    val logged = withContext(Dispatchers.IO) {
-                        when (op) {
-                            "open" -> { try { Mouse.open(App.ctx) } catch (_: KeyFailed) {}; null }
-                            "close" -> { Mouse.close(); null }
-                            "move" -> { Mouse.move(App.ctx, msg.optInt("dx"), msg.optInt("dy")); null }
-                            "click" -> "TOUCH_CLICK" to Mouse.click(App.ctx)
-                            "down" -> { Mouse.down(App.ctx); null }
-                            "up" -> Mouse.up(App.ctx)?.let { "TOUCH_HOLD" to it }
-                            "scroll" -> Mouse.scroll(App.ctx, msg.optInt("dy")).takeIf { it.isNotEmpty() }?.let { "TOUCH_SCROLL" to it }
-                            else -> null
-                        }
-                    }
-                    if (logged != null) {
-                        val ms = SystemClock.elapsedRealtime() - start
-                        val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
-                        Diag.key("${logged.first} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ${logged.second}")
-                    }
-                } catch (e: KeyFailed) {
-                    val now = SystemClock.elapsedRealtime()
-                    val isDragErr = e.msg.id == R.string.touch_drag_needs_adb
-                    if (op != "move" || isDragErr) {
-                        val ms = now - start
-                        val fg = BbAccessibilityService.instance?.foregroundPackage ?: "?"
-                        Diag.key("TOUCH_${op.uppercase()} ${Lang.log(Remote.mode().label)} ${ms}ms ${device.name} @$fg ✗ ${e.message}")
-                    }
-                    if (op != "move" || isDragErr || now - lastMoveErrAt > 1500) {
-                        lastMoveErrAt = now
-                        val reason = e.msg.text(Lang.ctx(App.ctx, lang))
-                        session.outgoing.trySend(Frame.Text(JSONObject().put("type", "mouseError").put("touch", true).put("reason", reason).toString()))
-                    }
+                // 滚动在后台协程执行，使连续到达的 scroll 帧能即时合并进 Mouse.pendingScroll，不阻塞光标移动和后续帧读取
+                if (op == "scroll") {
+                    session.launch(Dispatchers.IO) { execMouse(op, msg) }
+                } else {
+                    withContext(Dispatchers.IO) { execMouse(op, msg) }
                 }
             }
         } finally {

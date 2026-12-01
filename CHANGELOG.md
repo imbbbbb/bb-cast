@@ -10,6 +10,13 @@
 
 ### [Unreleased]
 
+### [1.1.1] - 2026-12-01
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 修复
+- 修复 Android 9–12 设备开启「增强 · ADB 调试」时触控板点击、长按与拖拽无响应的问题，并合并连续双指滚动帧以避免低配设备指令积压延迟。
+
 #### 优化
 - 项目主页现于构建时同源托管最新正式签名 APK 与 `dl/latest.json` 直链，无需依赖 `api.github.com` 或跳转 GitHub Releases 附件域名即可直接下载安装包；电视端在线升级同步支持项目主页直链与 GitHub Releases 双源自动回退。
 
@@ -41,6 +48,13 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.1] - 2026-12-01
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Fixed
+- Fixed trackpad taps, long-presses, and press-and-drag having no effect on Android 9–12 devices under "Enhanced · ADB debugging", and coalesced rapid two-finger scroll frames to prevent command queueing on slower devices.
+
 #### Changed
 - The project website now hosts the latest signed APK and `dl/latest.json` directly on the same origin during Pages builds so downloads no longer depend on `api.github.com` or GitHub Releases asset redirects; TV online updates now try the project website first and fall back to GitHub Releases automatically.
 
@@ -62,6 +76,7 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/imbbbbb/bb-cast/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/imbbbbb/bb-cast/releases/tag/v1.0.0
