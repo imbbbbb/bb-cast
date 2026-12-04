@@ -102,14 +102,19 @@ object Adb {
         return run(ctx, "ime enable $ime && ime set $ime")
     }
 
-    /** 强行停止会让系统关掉本应用的无障碍服务；已授权 ADB 时自动重新开启（只追加自己，保留其他已开启的服务） */
+    /** 强行停止或进程异常退出会导致无障碍被关闭或标为 Crashed；已授权 ADB 时自动恢复（保留其他已开启的服务） */
     fun enableAccessibility(ctx: Context): String {
         val me = "${ctx.packageName}/.BbAccessibilityService"
         val full = "${ctx.packageName}/${BbAccessibilityService::class.java.name}"
-        val parts = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.takeUnless { it == "null" }?.split(':')?.filter { it.isNotBlank() } ?: emptyList()
-        val list = (if (me in parts || full in parts) parts else parts + me).joinToString(":")
-        return run(ctx, "settings put secure enabled_accessibility_services '$list' && settings put secure accessibility_enabled 1")
+        val others = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.takeUnless { it == "null" }?.split(':')?.filter { it.isNotBlank() && it != me && it != full } ?: emptyList()
+        val withMe = (others + me).joinToString(":")
+        // 设置列表里已有本服务却仍需开启恢复时（如 Crashed services），只写相同值不会触发重绑，先移除再重新写回
+        if (Setup.accessibilitySettingOn(ctx)) {
+            val withoutMe = if (others.isEmpty()) "null" else others.joinToString(":")
+            return run(ctx, "settings put secure enabled_accessibility_services '$withoutMe' && sleep 1 && settings put secure enabled_accessibility_services '$withMe' && settings put secure accessibility_enabled 1")
+        }
+        return run(ctx, "settings put secure enabled_accessibility_services '$withMe' && settings put secure accessibility_enabled 1")
     }
 
     /** 增强模式连接：只握手（读设备特性），不执行命令；没授权时电视上会弹“允许调试吗”，最多等 30 秒 */

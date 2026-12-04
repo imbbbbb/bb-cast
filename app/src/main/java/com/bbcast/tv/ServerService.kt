@@ -118,8 +118,14 @@ class ServerService : Service() {
             // 局域网里的电视列表也在状态里；电视名或 IP 变了顺带重新注册局域网广播
             scope.launch {
                 var last: TvState? = null
+                var crashedRestoreTried = false
                 while (isActive) {
                     try {
+                        if (Setup.accessibilityServiceActive(this@ServerService)) crashedRestoreTried = false
+                        else if (Setup.accessibilityCrashed(this@ServerService) && !crashedRestoreTried) {
+                            crashedRestoreTried = true
+                            restoreAccessibility()
+                        }
                         Peers.advertise(TvState.tvName(this@ServerService), Net.ip())
                         val now = TvState.read(this@ServerService)
                         if (last != null && now != last) Clients.broadcast()
@@ -139,19 +145,24 @@ class ServerService : Service() {
         }
     }
 
-    /** 无障碍被关掉（例如强行停止后）且调试已打开时，用本机 ADB 自动恢复；失败则保留在自检里提示手动开启 */
+    /** 无障碍被关掉（如强行停止）或进入 Crashed 未连接状态且调试已打开时，用本机 ADB 自动恢复；失败则保留在自检里提示手动开启 */
     private fun restoreAccessibility() {
-        if (Setup.accessibilityOn(this)) return
+        if (Setup.accessibilityOn(this) || restoringAccessibility) return
         // 从没开启过（刚装好）不算“被关掉”，交给首次引导；否则第一次打开就会弹 ADB 授权框（模拟器实测）
         if (!getSharedPreferences("bbcast", MODE_PRIVATE).getBoolean("accessibilityEver", false)) return
         if (Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) != 1) {
-            Diag.result("自动恢复无障碍", "无障碍已关闭，调试未打开，需要手动开启")
+            Diag.result("自动恢复无障碍", "无障碍未连接，调试未打开，需要手动开启")
             return
         }
         restoringAccessibility = true
         thread {
-            Diag.result("自动恢复无障碍", try { Adb.enableAccessibility(this) } catch (e: Exception) { "失败：$e" })
-            restoringAccessibility = false
+            try {
+                Diag.result("自动恢复无障碍", Adb.enableAccessibility(this))
+            } catch (e: Exception) {
+                Diag.result("自动恢复无障碍", "失败：$e")
+            } finally {
+                restoringAccessibility = false
+            }
         }
     }
 

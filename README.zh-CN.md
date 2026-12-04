@@ -9,7 +9,7 @@
 
 装在 Android TV / 电视盒子上的应用。它在局域网里提供一个网页（端口 `6688`），手机或电脑用浏览器打开后，可以给电视推送安装 APK、远程输入文字、遥控电视。推送、输入、遥控都只走局域网；唯一访问外网的是“检查新版本”，可以关掉（见“[在线升级](#在线升级)”）。
 
-当前版本 `1.1.1`，支持安卓 9 及以上（`armeabi-v7a`、`arm64-v8a`）。主要在索尼电视（安卓 12）上测试。变更历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 `1.1.2`，支持安卓 9 及以上（`armeabi-v7a`、`arm64-v8a`）。主要在索尼电视（安卓 12）上测试。变更历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -133,10 +133,10 @@ BB Cast 在电视内部连接本机的调试端口 5555，只执行固定的几�
 
 | 模块 | 文件 | 说明 |
 |---|---|---|
-| 前台服务 | `ServerService.kt`、`BootReceiver.kt` | Ktor（CIO）网页服务和全部接口。开机、升级后自动启动。启动前先试绑 6688，被占用时主界面整屏报错。启动时发现无障碍被关掉、且本机 ADB 可用时自动恢复（只在开启过一次之后，`accessibilityEver`），否则第一次打开就会弹调试授权框 |
+| 前台服务 | `ServerService.kt`、`BootReceiver.kt` | Ktor（CIO）网页服务和全部接口。开机、升级后自动启动。启动前先试绑 6688，被占用时主界面整屏报错。启动或轮询发现无障碍被关掉 / 进入系统 `Crashed services` 隔离态且本机 ADB 可用时自动恢复（只在开启过一次之后，`accessibilityEver`），否则第一次打开就会弹调试授权框 |
 | 设备授权 | `Auth.kt`、`web/auth.js` | 二维码网址带配对码（`#k=…`），扫码用 `POST /api/pair` 换令牌；手动地址走 `POST /api/pair/request`，电视弹窗允许，60 秒无人操作算拒绝，被拒的 IP 60 秒内不再弹。授权数据在 `files/devices.json` |
 | 实时连接 | `Clients.kt`、`TvState.kt`、`web/link.js` | `ws://电视IP:6688/ws?t=令牌`。连上立即收到 `{"type":"state", …}`，状态变化时电视主动推送（每 2 秒检查一次），同时接收网页触控板位移与点击帧。每 4 秒 ping，5 秒没回应就注销，锁屏或断网的手机最多 9 秒从“已连接”里去掉。网页断线后自动重连 |
-| 推送 | `Pushes.kt` | `POST /api/push` 整批请电视确认 → `POST /api/push/{id}` 流式写到 `cache/push/{id}.apk`（文件名只用记录 id，30 秒收不到数据算中断）→ PackageInstaller 会话，写完删缓存。同一时间只提交一个安装会话。记录在 `files/pushes.json`，最多 50 条。需要 `QUERY_ALL_PACKAGES`，否则安卓 11+ 看不到其他应用，判断不了“已卸载 / 没有桌面入口” |
+| 推送 | `Pushes.kt` | `POST /api/push` 整批请电视确认 → `POST /api/push/{id}` 流式写到 `cache/push/{id}.apk`（文件名只用记录 id，30 秒收不到数据算中断）→ 优先走 `PackageInstaller` 会话（拉起确认页后删缓存）；定制 ROM 缺失 `CONFIRM_INSTALL` 处理者时自动通过只读 `ApkProvider` 与 `InstallBridgeActivity` 回退系统 `ACTION_VIEW` 安装器。同一时间只提交一个安装。记录在 `files/pushes.json`，最多 50 条。需要 `QUERY_ALL_PACKAGES`，否则安卓 11+ 看不到其他应用，判断不了“已卸载 / 没有桌面入口” |
 | 电视键盘 | `BbIme.kt`、`Keyboard.kt` | 浮在应用下方，左边二维码（`#p=input`）。方向键和 OK 在 `onKeyDown/onKeyUp` 里转给 `Keyboard` 移动选中项；触屏设备可直接点击按键和候选词、长按退格清空。输入框状态随 `TvState.input` 推给网页，密码框不读内容 |
 | 拼音 | `Pinyin.kt`、`cpp/bb_pinyin.cpp`、`cpp/pinyin/` | AOSP PinyinIME 引擎。候选栏一页放多少按实际宽度量，长拼音可分几次选。引擎只在输入法主线程上用 |
 | 遥控与触控板 | `Remote.kt`、`Keys.kt`、`Mouse.kt`、`Ircc.kt`、`RemotePane.kt` | 按键只接受 `Key` 枚举里的白名单值，非法值返回 500 并记日志；触控板统一渲染半透明圆点光标，ADB 调试已连接时走本机 ADB 全场景坐标点击/滚动/拖拽，其余方式走无障碍节点坐标命中，闲置 15 秒或离开面板自动淡出光标 |

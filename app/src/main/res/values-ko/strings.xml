@@ -347,4 +347,6 @@
     <string name="touch_not_long_clickable">커서 위치에 길게 누를 수 있는 항목이 없음(%1$s)</string>
     <string name="touch_not_scrollable">커서 위치에 스크롤 가능한 영역이 없음</string>
     <string name="touch_drag_needs_adb">길게 눌러 드래그하려면 \"향상 · ADB 디버깅\"이 필요합니다</string>
+    <string name="chk_a11y_crashed">연결 끊김 · 설정에서 껐다가 다시 켜세요</string>
+    <string name="pill_a11y_crashed">접근성 서비스 연결 끊김: 접근성 설정에서 껐다가 다시 켜세요</string>
 </resources>

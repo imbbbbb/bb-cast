@@ -347,4 +347,6 @@
     <string name="touch_not_long_clickable">光标处没有可长按的控件（%1$s）</string>
     <string name="touch_not_scrollable">光标处没有可滚动的列表</string>
     <string name="touch_drag_needs_adb">按住拖拽需开启“增强 · ADB 调试”</string>
+    <string name="chk_a11y_crashed">异常断开 · 请在设置中先关闭再重新开启</string>
+    <string name="pill_a11y_crashed">无障碍服务异常断开：请在系统无障碍设置中将其关闭再重新开启</string>
 </resources>

@@ -54,6 +54,21 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".InstallBridgeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|locale|layoutDirection|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="${applicationId}.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".ServerService"
             android:exported="false"

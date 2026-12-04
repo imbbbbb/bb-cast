@@ -9,7 +9,7 @@ English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.i
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions, which you can turn off (see [Online updates](#online-updates)).
 
-Current version: `1.1.1`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.1.2`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
@@ -136,10 +136,10 @@ Kotlin sources are in `app/src/main/java/com/bbcast/tv/`, the TV web page in `ap
 
 | Area | Files | Notes |
 |---|---|---|
-| Foreground service | `ServerService.kt`, `BootReceiver.kt` | Ktor (CIO) web server and all endpoints; starts at boot and after updates |
+| Foreground service | `ServerService.kt`, `BootReceiver.kt` | Ktor (CIO) web server and all endpoints; starts at boot and after updates; auto-rebinds accessibility via local ADB if turned off or isolated in `Crashed services` |
 | Device authorization | `Auth.kt`, `web/auth.js` | QR pairing key (`#k=…`) or approval on the TV; every endpoint except `/`, `/web/*` and pairing needs a token; the Host header must be a local address |
 | Live connection | `Clients.kt`, `TvState.kt`, `web/link.js` | WebSocket `/ws`; the TV pushes its state when it changes and receives trackpad frames; disconnected phones are dropped within 9 seconds |
-| Pushing | `Pushes.kt` | Batch confirmation on the TV, streamed upload, PackageInstaller sessions one at a time; history in `files/pushes.json` |
+| Pushing | `Pushes.kt` | Batch confirmation on the TV, streamed upload, `PackageInstaller` sessions one at a time with automatic `ACTION_VIEW` fallback (`ApkProvider` + `InstallBridgeActivity`) on OEM ROMs lacking `CONFIRM_INSTALL`; history in `files/pushes.json` |
 | TV keyboard and pinyin | `BbIme.kt`, `Keyboard.kt`, `Pinyin.kt`, `cpp/` | Input method service; AOSP PinyinIME engine via JNI |
 | Remote control & trackpad | `Remote.kt`, `Keys.kt`, `Mouse.kt`, `Ircc.kt`, `BbAccessibilityService.kt` | Key whitelist (`Key` enum); unified translucent dot cursor; D-pad & trackpad channels: accessibility, input method, local ADB (full-screen touch, scroll & drag), Sony IP control |
 | Several TVs | `Peers.kt` | NSD `_bbcast._tcp` |

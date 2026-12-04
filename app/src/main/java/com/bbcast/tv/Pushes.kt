@@ -1,16 +1,28 @@
 package com.bbcast.tv
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
@@ -19,11 +31,13 @@ import java.util.UUID
 
 /**
  * 推送 APK：网页先为一批文件请求确认 → 电视弹窗“接收并安装” → 网页逐个上传，边收边写到缓存文件 →
- * 读出包名和版本 → 交给系统安装（PackageInstaller），系统弹出安装确认 → 记录结果。
+ * 读出包名和版本 → 交给系统安装（优先 PackageInstaller 会话；定制 ROM 缺失 CONFIRM_INSTALL 时自动回退 ACTION_VIEW） → 记录结果。
  * 记录保存在 files/pushes.json，主界面和网页都显示它。
  */
 object Pushes {
-    /** WAITING：已写进安装会话，排队等系统确认；INSTALLING：已提交，等系统安装确认页的结果 */
+    private const val ACTION_CONFIRM_INSTALL = "android.content.pm.action.CONFIRM_INSTALL"
+
+    /** WAITING：已收完排队等安装；INSTALLING：已拉起系统安装确认页，等待结果 */
     enum class Status { CONFIRMING, QUEUED, UPLOADING, WAITING, INSTALLING, INSTALLED, FAILED }
 
     /**
@@ -39,6 +53,9 @@ object Pushes {
         /** 确认时的设备令牌，只在内存里：只有这台设备能上传这一条 */
         var token: String = "",
         @Volatile var received: Long = 0,
+        /** ACTION_VIEW 回退安装启动前该包的 lastUpdateTime（未安装为 -1），用于区分同版本覆盖安装与点击取消 */
+        var beforeUpdate: Long = -1,
+        var viewShownAt: Long = 0,
     )
 
     /** 网页和主界面看到的一条记录；TvState 靠 data class 的相等判断有没有变化 */
@@ -70,15 +87,35 @@ object Pushes {
     private val list = ArrayList<Push>()
     /** 同一时间只弹一个接收确认 */
     private var confirming = false
+    /** 运行期发现系统 CONFIRM_INSTALL 无法启动时置 true，后续直接走 ACTION_VIEW 回退 */
+    @Volatile private var sessionConfirmBroken = false
+    @Volatile internal var bridge: InstallBridgeActivity? = null
+
+    private fun apkFile(id: String) = File(dir, "$id.apk")
+
+    @Synchronized
+    internal fun displayName(fileName: String): String =
+        list.firstOrNull { "${it.id}.apk" == fileName }?.name ?: fileName
 
     @Synchronized
     fun init(ctx: Context) {
         app = ctx.applicationContext
         file = File(ctx.filesDir, "pushes.json")
         dir = File(ctx.cacheDir, "push").apply { mkdirs() }
-        // 上次进程退出时没传完的临时文件
-        dir.listFiles()!!.forEach { it.delete() }
-        if (!file.exists()) return
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val pkg = intent.data?.schemeSpecificPart ?: return
+                onPackageAdded(pkg)
+            }
+        }, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        })
+        if (!file.exists()) {
+            dir.listFiles()?.forEach { it.delete() }
+            return
+        }
         val arr = JSONArray(file.readText())
         val installer = ctx.packageManager.packageInstaller
         for (i in 0 until arr.length()) {
@@ -88,11 +125,14 @@ object Pushes {
             when (p.status) {
                 // 进程退出（电视重启、BB Cast 被强行停止）时还没传完，不能一直停在“推送中”
                 Status.CONFIRMING, Status.QUEUED, Status.UPLOADING -> fail(p, Msg(R.string.push_interrupted))
-                // 安装 BB Cast 自己时，进程会在安装过程中被结束；重新启动后按已安装的版本判断结果
+                // 安装 BB Cast 自己时，进程会在安装过程中被结束；重新启动后按已安装的版本和更新时间判断结果
                 Status.WAITING, Status.INSTALLING -> try {
+                    val sessionAlive = p.session >= 0 && installer.getSessionInfo(p.session) != null
                     when {
-                        installer.getSessionInfo(p.session) == null ->
-                            if (installedVersion(p.pkg) == p.version) succeed(p) else fail(p, Msg(R.string.push_install_unfinished))
+                        !sessionAlive && p.status == Status.INSTALLING ->
+                            if (installedSince(p)) succeed(p) else fail(p, Msg(R.string.push_install_unfinished))
+                        !sessionAlive && !apkFile(p.id).exists() ->
+                            if (installedSince(p)) succeed(p) else fail(p, Msg(R.string.push_install_unfinished))
                         // 已提交、用户还没在系统安装确认页上选择：确认页的 Intent 随进程丢了，没法再弹出，放弃这次安装，否则后面的都排不上
                         p.status == Status.INSTALLING -> {
                             installer.abandonSession(p.session)
@@ -107,6 +147,8 @@ object Pushes {
             }
             list.add(p)
         }
+        val keep = list.filter { it.status == Status.WAITING }.mapTo(HashSet()) { "${it.id}.apk" }
+        dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         save()
         if (list.any { it.status == Status.WAITING }) commitNext()
     }
@@ -118,7 +160,7 @@ object Pushes {
         var action = Action.NONE
         when (p.status) {
             Status.UPLOADING -> note = Msg(R.string.push_uploading, (p.received * 100 / p.size).toInt())
-            Status.INSTALLING -> if (p.session in confirms) action = Action.INSTALL
+            Status.INSTALLING -> if (p.session in confirms || (p.session < 0 && apkFile(p.id).exists())) action = Action.INSTALL
             Status.INSTALLED -> when {
                 installedVersion(p.pkg) == null -> note = Msg(R.string.push_uninstalled)
                 launchIntent(p.pkg) == null -> { action = Action.NO_LAUNCHER; note = Msg(R.string.push_no_launcher) }
@@ -180,41 +222,45 @@ object Pushes {
             p
         }
         // 按记录 id 命名，网页传来的文件名不参与路径
-        val f = File(dir, "$id.apk")
+        val f = apkFile(id)
         try {
-            try {
-                // 边收边写，不把整个文件读进内存
-                f.outputStream().use { out ->
-                    val buf = ByteArray(256 * 1024)
-                    while (true) {
-                        // 手机断了 Wi-Fi 时连接不会关闭，读会一直等下去；30 秒没收到数据就算传输中断
-                        val n = withTimeoutOrNull(30_000) { input.readAvailable(buf, 0, buf.size) } ?: throw IOException("30 秒没有收到数据")
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        p.received += n
-                        if (p.received > p.size) throw IOException("超过声明的大小")
-                    }
+            // 边收边写，不把整个文件读进内存
+            f.outputStream().use { out ->
+                val buf = ByteArray(256 * 1024)
+                while (true) {
+                    // 手机断了 Wi-Fi 时连接不会关闭，读会一直等下去；30 秒没收到数据就算传输中断
+                    val n = withTimeoutOrNull(30_000) { input.readAvailable(buf, 0, buf.size) } ?: throw IOException("30 秒没有收到数据")
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    p.received += n
+                    if (p.received > p.size) throw IOException("超过声明的大小")
                 }
-                if (p.received != p.size) throw IOException("只收到 ${p.received} / ${p.size} 字节")
-            } catch (e: IOException) {
-                Diag.log("接收 ${p.name} 失败：$e")
-                return finish(p, Msg(if (e.message.orEmpty().contains("ENOSPC")) R.string.push_storage_full else R.string.push_interrupted))
             }
-            val info = app.packageManager.getPackageArchiveInfo(f.path, 0) ?: return finish(p, Msg(R.string.push_not_apk))
+            if (p.received != p.size) throw IOException("只收到 ${p.received} / ${p.size} 字节")
+        } catch (e: IOException) {
+            f.delete()
+            Diag.log("接收 ${p.name} 失败：$e")
+            return finish(p, Msg(if (e.message.orEmpty().contains("ENOSPC")) R.string.push_storage_full else R.string.push_interrupted))
+        }
+        val info = app.packageManager.getPackageArchiveInfo(f.path, 0) ?: run {
+            f.delete()
+            return finish(p, Msg(R.string.push_not_apk))
+        }
+        synchronized(this) {
+            // 上传最后关头网页可能刚点了取消
+            if (p.status == Status.FAILED) {
+                f.delete()
+                return p.note
+            }
             p.pkg = info.packageName
             p.version = info.longVersionCode
-            try {
-                install(p, f)
-            } catch (e: IOException) {
-                Diag.log("提交安装 ${p.name} 失败：$e")
-                return finish(p, if (e.message.orEmpty().contains("ENOSPC")) Msg(R.string.push_storage_full) else Msg(R.string.push_install_failed, "${e.message}"))
-            }
-            Diag.log("已接收 ${p.name}（${p.pkg} ${info.versionName}），交给系统安装")
-            return null
-        } finally {
-            // 安装会话里已有一份，缓存文件不再需要
-            f.delete()
+            p.status = Status.WAITING
+            p.note = Msg(R.string.push_waiting_install_queue)
+            commitNext()
+            if (p.status == Status.FAILED) return p.note
         }
+        Diag.log("已接收 ${p.name}（${p.pkg} ${info.versionName}），交给系统安装")
+        return null
     }
 
     private fun finish(p: Push, reason: Msg): Msg {
@@ -239,31 +285,29 @@ object Pushes {
             list.add(0, p)
             changed()
         }
+        val dst = apkFile(p.id)
         try {
-            install(p, f)
+            if (!f.renameTo(dst)) {
+                f.copyTo(dst, overwrite = true)
+                f.delete()
+            }
         } catch (e: IOException) {
-            Diag.log("提交安装 $name 失败：$e")
-            finish(p, if (e.message.orEmpty().contains("ENOSPC")) Msg(R.string.push_storage_full) else Msg(R.string.push_install_failed, "${e.message}"))
-        } finally {
             f.delete()
+            dst.delete()
+            Diag.log("准备安装包 $name 失败：$e")
+            finish(p, if (e.message.orEmpty().contains("ENOSPC")) Msg(R.string.push_storage_full) else Msg(R.string.push_install_failed, "${e.message}"))
+            return
         }
-    }
-
-    private fun install(p: Push, f: File) {
-        val installer = app.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(p.pkg)
-            setSize(f.length())
-        }
-        val id = installer.createSession(params)
-        installer.openSession(id).use { s -> s.openWrite("base.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) } } }
         synchronized(this) {
-            p.session = id
             p.status = Status.WAITING
             p.note = Msg(R.string.push_waiting_install_queue)
             commitNext()
         }
     }
+
+    /** 部分定制 ROM（如小米电视 Android 14）阉割了 PackageInstaller 的 CONFIRM_INSTALL Activity，需回退 ACTION_VIEW */
+    private fun canConfirmSession(): Boolean =
+        !sessionConfirmBroken && app.packageManager.resolveActivity(Intent(ACTION_CONFIRM_INSTALL), 0) != null
 
     /**
      * 同一时间只让系统确认一个安装：两个会话同时提交时，系统安装确认页只弹出一个，另一个一直等不到结果（模拟器实测）。
@@ -274,34 +318,120 @@ object Pushes {
         while (installing == null) {
             val next = list.lastOrNull { it.status == Status.WAITING } ?: break
             try {
-                val pending = PendingIntent.getBroadcast(app, next.session, Intent(app, InstallReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                app.packageManager.packageInstaller.openSession(next.session).use { it.commit(pending.intentSender) }
-                next.status = Status.INSTALLING
-                next.note = Msg(R.string.push_waiting_confirm)
-                installing = next
+                if (canConfirmSession()) {
+                    val installer = app.packageManager.packageInstaller
+                    if (next.session < 0) {
+                        val f = apkFile(next.id)
+                        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                            setAppPackageName(next.pkg)
+                            setSize(f.length())
+                        }
+                        val sid = installer.createSession(params)
+                        installer.openSession(sid).use { s -> s.openWrite("base.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) } } }
+                        next.session = sid
+                    }
+                    val pending = PendingIntent.getBroadcast(app, next.session, Intent(app, InstallReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    installer.openSession(next.session).use { it.commit(pending.intentSender) }
+                    next.status = Status.INSTALLING
+                    next.note = Msg(R.string.push_waiting_confirm)
+                    installing = next
+                } else {
+                    Diag.log("系统无 CONFIRM_INSTALL 处理者，改走兼容安装入口：${next.name}")
+                    if (startViewInstall(next)) installing = next
+                }
             } catch (e: Exception) {
-                Diag.log("提交等待中的安装会话 ${next.name} 失败：$e")
-                fail(next, Msg(R.string.push_install_unfinished))
+                Diag.log("提交等待中的安装 ${next.name} 失败：$e")
+                if (next.session >= 0) try { app.packageManager.packageInstaller.abandonSession(next.session) } catch (_: Exception) {}
+                next.session = -1
+                val msg = if (e.message.orEmpty().contains("ENOSPC")) Msg(R.string.push_storage_full) else Msg(R.string.push_install_failed, "${e.message}")
+                fail(next, msg)
             }
         }
         // 用户在安装确认页按了主页键：系统不会回传结果，后面的一直排着（模拟器实测）。有新的排上来时把那个确认页再弹出来
         val hasWaiting = list.any { it.status == Status.WAITING }
-        val confirm = installing?.let { confirms[it.session] }
-        if (hasWaiting && confirm != null && BbAccessibilityService.instance?.foregroundPackage?.contains("packageinstaller") != true) {
-            Diag.log("${installing.name} 的安装确认页已被关掉，重新弹出")
-            app.startActivity(confirm)
+        if (hasWaiting && installing != null && BbAccessibilityService.instance?.foregroundPackage?.contains("installer", ignoreCase = true) != true) {
+            val confirm = confirms[installing.session]
+            if (confirm != null) {
+                Diag.log("${installing.name} 的安装确认页已被关掉，重新弹出")
+                startConfirmActivity(installing, confirm)
+            } else if (installing.session < 0 && apkFile(installing.id).exists() && SystemClock.elapsedRealtime() - installing.viewShownAt > 2000L) {
+                Diag.log("${installing.name} 的兼容安装确认页已被关掉，重新弹出")
+                startViewInstall(installing)
+            }
         }
         changed()
+    }
+
+    private fun startViewInstall(p: Push): Boolean {
+        val f = apkFile(p.id)
+        if (!f.exists()) {
+            fail(p, Msg(R.string.push_confirm_expired))
+            return false
+        }
+        p.status = Status.INSTALLING
+        p.note = Msg(R.string.push_waiting_confirm)
+        if (p.viewShownAt == 0L) p.beforeUpdate = installedUpdateTime(p.pkg) ?: -1L
+        p.viewShownAt = SystemClock.elapsedRealtime()
+        return try {
+            app.startActivity(Intent(app, InstallBridgeActivity::class.java)
+                .putExtra("id", p.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            true
+        } catch (e: Exception) {
+            Diag.log("启动兼容安装桥接页失败 ${p.name}：$e")
+            fail(p, Msg(R.string.push_install_failed, "${e.message}"))
+            false
+        }
+    }
+
+    private fun startConfirmActivity(p: Push, intent: Intent): Boolean = try {
+        app.startActivity(intent)
+        confirms[p.session] = intent
+        // 会话确认页已成功拉起，后续重弹直接复用该 Intent，不再需要缓存 APK
+        apkFile(p.id).delete()
+        true
+    } catch (e: Exception) {
+        Diag.log("启动系统会话安装确认失败（${p.name}）：$e")
+        confirms.remove(p.session)
+        sessionConfirmBroken = true
+        if (p.session >= 0) try { app.packageManager.packageInstaller.abandonSession(p.session) } catch (_: Exception) {}
+        p.session = -1
+        if (apkFile(p.id).exists()) {
+            Diag.log("回退传统 ACTION_VIEW 安装入口：${p.name}")
+            val ok = startViewInstall(p)
+            changed()
+            if (!ok) commitNext()
+            ok
+        } else {
+            fail(p, Msg(R.string.push_install_failed, "${e.message}"))
+            changed()
+            commitNext()
+            false
+        }
     }
 
     /** 记录上的“安装”：把被关掉的系统安装确认页再弹出来 */
     @Synchronized
     fun install(id: String): Msg {
         val p = list.firstOrNull { it.id == id && it.status == Status.INSTALLING } ?: return Msg(R.string.push_not_waiting)
-        val confirm = confirms[p.session] ?: return Msg(R.string.push_confirm_expired)
-        app.startActivity(confirm)
-        Diag.log("重新弹出 ${p.name} 的安装确认页")
-        return Msg(R.string.push_confirm_shown)
+        val confirm = confirms[p.session]
+        if (confirm != null) {
+            return if (startConfirmActivity(p, confirm)) {
+                Diag.log("重新弹出 ${p.name} 的安装确认页")
+                Msg(R.string.push_confirm_shown)
+            } else p.note
+        }
+        if (p.session < 0 && apkFile(p.id).exists()) {
+            return if (startViewInstall(p)) {
+                Diag.log("重新弹出 ${p.name} 的兼容安装确认页")
+                Msg(R.string.push_confirm_shown)
+            } else {
+                changed()
+                commitNext()
+                p.note
+            }
+        }
+        return Msg(R.string.push_confirm_expired)
     }
 
     /** 系统安装确认页的 Intent，按会话保存，被关掉时可以再弹出来 */
@@ -309,8 +439,48 @@ object Pushes {
 
     @Synchronized
     fun confirm(session: Int, intent: Intent) {
-        confirms[session] = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        app.startActivity(intent)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val p = list.firstOrNull { it.session == session }
+        if (p == null) {
+            try { app.packageManager.packageInstaller.abandonSession(session) } catch (_: Exception) {}
+            return
+        }
+        startConfirmActivity(p, intent)
+    }
+
+    /** ACTION_VIEW 兼容模式下，收到系统包安装广播时立即更新成功状态（无需等用户退出“已完成/打开”页） */
+    @Synchronized
+    private fun onPackageAdded(pkg: String) {
+        val p = list.firstOrNull { it.status == Status.INSTALLING && it.session < 0 && it.pkg == pkg } ?: return
+        if (installedVersion(pkg) != p.version) return
+        succeed(p)
+        Diag.log("安装结果 ${p.name}：已安装（兼容模式）")
+        if (bridge?.pushId == p.id) {
+            bridge?.finish()
+            bridge = null
+        }
+        commitNext()
+    }
+
+    /** ACTION_VIEW 兼容模式下，系统安装器关闭返回桥接页时兜底核对安装结果并推进队列 */
+    @Synchronized
+    internal fun onViewFinished(id: String, error: Exception?) {
+        val p = list.firstOrNull { it.id == id && it.status == Status.INSTALLING && it.session < 0 } ?: return
+        if (error != null) {
+            Diag.log("调起系统安装器失败 ${p.name}：$error")
+            fail(p, Msg(R.string.push_install_failed, "${error.message}"))
+        } else {
+            val ver = installedVersion(p.pkg)
+            val upd = installedUpdateTime(p.pkg) ?: 0L
+            if (ver == p.version && (p.beforeUpdate < 0L || upd > p.beforeUpdate)) {
+                succeed(p)
+                Diag.log("安装结果 ${p.name}：已安装（兼容模式）")
+            } else {
+                fail(p, Msg(R.string.push_install_unfinished))
+                Diag.log("安装结果 ${p.name}：安装未完成（兼容模式）")
+            }
+        }
+        commitNext()
     }
 
     /** 系统安装器回传的结果 */
@@ -385,14 +555,25 @@ object Pushes {
         null
     }
 
+    private fun installedUpdateTime(pkg: String): Long? = try {
+        app.packageManager.getPackageInfo(pkg, 0).lastUpdateTime
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    private fun installedSince(p: Push): Boolean =
+        installedVersion(p.pkg) == p.version && (installedUpdateTime(p.pkg) ?: 0L) >= p.time - 2000
+
     private fun succeed(p: Push) {
         p.status = Status.INSTALLED
         p.note = NO_NOTE
+        apkFile(p.id).delete()
     }
 
     private fun fail(p: Push, reason: Msg) {
         p.status = Status.FAILED
         p.note = reason
+        apkFile(p.id).delete()
     }
 
     /** 保存，并立即推给网页（进度百分比靠 2 秒一次的状态检查推送） */
@@ -413,18 +594,117 @@ object Pushes {
 
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            Pushes.onResult(session, status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+        try {
+            val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Pushes.onResult(session, status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+                return
+            }
+            @Suppress("DEPRECATION")
+            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            if (confirm == null) {
+                Pushes.onResult(session, PackageInstaller.STATUS_FAILURE, "Missing EXTRA_INTENT")
+                return
+            }
+            Pushes.confirm(session, confirm)
+            // 安装确认页没弹出来时，记录会一直停在“等待安装确认”；2 秒后看一眼前台，记进日志便于排查
+            Handler(Looper.getMainLooper()).postDelayed({
+                Diag.log("安装确认页：前台 ${BbAccessibilityService.instance?.foregroundPackage ?: "未知（无障碍未开启）"}")
+            }, 2000)
+        } catch (e: Exception) {
+            Diag.log("InstallReceiver 处理安装回调异常：$e")
+        }
+    }
+}
+
+/** 透明无界面桥接页：为缺失 CONFIRM_INSTALL 的定制 ROM 拉起 ACTION_VIEW 安装器并在关闭返回后回收状态 */
+class InstallBridgeActivity : Activity() {
+    internal var pushId = ""
+    private var launched = false
+    private var left = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pushId = intent.getStringExtra("id") ?: run { finish(); return }
+        Pushes.bridge = this
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pushId = intent.getStringExtra("id") ?: run { finish(); return }
+        launched = false
+        left = false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!launched) {
+            launched = true
+            val uri = Uri.Builder().scheme("content").authority("$packageName.apk").appendPath("$pushId.apk").build()
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                startActivity(view)
+            } catch (e: Exception) {
+                Pushes.onViewFinished(pushId, e)
+                finish()
+            }
             return
         }
-        @Suppress("DEPRECATION")
-        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
-        Pushes.confirm(session, confirm)
-        // 安装确认页没弹出来时，记录会一直停在“等待安装确认”；2 秒后看一眼前台，记进日志便于排查
-        Handler(Looper.getMainLooper()).postDelayed({
-            Diag.log("安装确认页：前台 ${BbAccessibilityService.instance?.foregroundPackage ?: "未知（无障碍未开启）"}")
-        }, 2000)
+        if (left) {
+            Pushes.onViewFinished(pushId, null)
+            finish()
+        }
     }
+
+    override fun onPause() {
+        if (launched) left = true
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Pushes.bridge === this) Pushes.bridge = null
+        super.onDestroy()
+    }
+}
+
+/** 零依赖只读 ContentProvider：仅将 cache/push/<id>.apk 暴露给通过 URI 临时授权的系统安装器 */
+class ApkProvider : ContentProvider() {
+    override fun onCreate() = true
+
+    private fun resolve(uri: Uri): File {
+        val name = uri.lastPathSegment ?: throw FileNotFoundException("$uri")
+        if (!name.matches(Regex("[A-Za-z0-9-]+\\.apk"))) throw FileNotFoundException(name)
+        val root = File(context!!.cacheDir, "push").canonicalFile
+        val f = File(root, name).canonicalFile
+        if (f.parentFile != root || !f.isFile) throw FileNotFoundException(name)
+        return f
+    }
+
+    override fun getType(uri: Uri) = "application/vnd.android.package-archive"
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw SecurityException("Read-only provider")
+        return ParcelFileDescriptor.open(resolve(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+        val f = resolve(uri)
+        val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val row = Array<Any?>(cols.size) { i ->
+            when (cols[i]) {
+                OpenableColumns.DISPLAY_NAME -> Pushes.displayName(f.name)
+                OpenableColumns.SIZE -> f.length()
+                else -> null
+            }
+        }
+        return MatrixCursor(cols, 1).apply { addRow(row) }
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri = throw UnsupportedOperationException()
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
 }

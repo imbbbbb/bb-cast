@@ -37,6 +37,7 @@ class BbAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        Setup.noteAccessibilityBound()
         // 记下开启过：之后被系统关掉（强行停止）才自动恢复，刚装好还没开过时不动（见 ServerService.restoreAccessibility）
         getSharedPreferences("bbcast", MODE_PRIVATE).edit().putBoolean("accessibilityEver", true).apply()
         Diag.log("无障碍服务已连接")
@@ -53,6 +54,7 @@ class BbAccessibilityService : AccessibilityService() {
         cursorShown = false
         badge = null
         instance = null
+        Setup.noteAccessibilityUnbound()
         Diag.log("无障碍服务已断开")
         super.onDestroy()
     }

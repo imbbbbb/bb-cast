@@ -10,6 +10,14 @@
 
 ### [Unreleased]
 
+### [1.1.2] - 2026-12-05
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 修复
+- 修复在部分定制电视系统（如小米电视 Android 14）上因系统安装器缺失 `CONFIRM_INSTALL` 入口导致推送或在线升级安装时崩溃退出的问题：自动回退标准 `ACTION_VIEW` 系统安装界面并隔离广播接收异常（#1）。
+- 修复进程异常退出导致无障碍服务被系统标记为 `Crashed` 时状态仍误报“已开启”且无法自动恢复的问题：已开启 ADB 调试时自动执行先关再开重新绑定，未开启调试时明确提示在系统设置中重开（#1）。
+
 ### [1.1.1] - 2026-12-01
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -48,6 +56,14 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.2] - 2026-12-05
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Fixed
+- Fixed a crash during APK push and online update installs on OEM TV ROMs (such as Xiaomi TV Android 14) whose `PackageInstaller` lacks a `CONFIRM_INSTALL` activity handler, automatically falling back to the standard `ACTION_VIEW` package installer and isolating receiver exceptions (#1).
+- Fixed accessibility status falsely reporting "On" and failing to recover when Android isolates the service in `Crashed services` after an unexpected process exit: BB Cast now automatically toggles the service off and back on via local ADB when debugging is enabled, or clearly prompts to toggle it in Accessibility settings (#1).
+
 ### [1.1.1] - 2026-12-01
 
 License unchanged (PolyForm Noncommercial 1.0.0).
@@ -76,7 +92,8 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/imbbbbb/bb-cast/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/imbbbbb/bb-cast/releases/tag/v1.0.0

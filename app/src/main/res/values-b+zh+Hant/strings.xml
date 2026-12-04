@@ -347,4 +347,6 @@
     <string name="touch_not_long_clickable">游標處沒有可長按的控制項（%1$s）</string>
     <string name="touch_not_scrollable">游標處沒有可捲動的清單</string>
     <string name="touch_drag_needs_adb">按住拖曳需開啟「增強 · ADB 偵錯」</string>
+    <string name="chk_a11y_crashed">異常中斷 · 請在設定中先關閉再重新開啟</string>
+    <string name="pill_a11y_crashed">無障礙服務異常中斷：請在系統無障礙設定中將其關閉再重新開啟</string>
 </resources>

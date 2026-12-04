@@ -38,6 +38,7 @@ object Checks {
     /** 一次检测用到的系统状态，功能和详情都从这里推出 */
     private class Facts(ctx: Context) {
         val pkg: String = ctx.packageName
+        val accessibilityCrashed = Setup.accessibilityCrashed(ctx)
         val accessibilityOn = Setup.accessibilityOn(ctx)
         val imeIsOurs = Setup.imeIsOurs(ctx)
         val imeEnabled = Setup.imeEnabled(ctx)
@@ -62,10 +63,11 @@ object Checks {
                 else -> Feature(id, s(name), icon, colors, if (partial) State.WARN else State.BAD, missing.first().first, missing.first().second)
             }
 
+        val a11yCrashedNote = if (f.accessibilityCrashed) s(R.string.chk_a11y_crashed) else null
         val push = listOfNotNull(
             if (f.canInstall) null else s(R.string.need_install) to f.installFix,
             // 推送前要在电视上弹出“是否接收”，靠无障碍浮层
-            if (f.accessibilityOn) null else s(R.string.need_a11y_confirm) to f.accessibilityFix,
+            if (f.accessibilityOn) null else (a11yCrashedNote ?: s(R.string.need_a11y_confirm)) to f.accessibilityFix,
         )
         val input = listOfNotNull(if (f.imeIsOurs) null else s(R.string.need_ime_default) to f.imeFix)
         // 方向键、OK：标准模式走输入法（缺了还能退到焦点导航），增强模式走 IP 控制或 ADB；返回、主页都走无障碍。
@@ -79,12 +81,12 @@ object Checks {
                 enhancedDown -> Msg(R.string.remote_down, error).text(ctx) to f.remoteFix
                 else -> null
             },
-            if (f.accessibilityOn) null else s(R.string.need_a11y_back_home) to f.accessibilityFix,
+            if (f.accessibilityOn) null else (a11yCrashedNote ?: s(R.string.need_a11y_back_home)) to f.accessibilityFix,
         )
         val shot = when {
             Build.VERSION.SDK_INT < 30 -> listOf(s(R.string.need_android11) to null)
             f.accessibilityOn -> emptyList()
-            else -> listOf(s(R.string.need_a11y) to f.accessibilityFix)
+            else -> listOf((a11yCrashedNote ?: s(R.string.need_a11y)) to f.accessibilityFix)
         }
         return listOf(
             feature("push", R.string.feat_push, R.drawable.ic_download, Ui.BLUE, push),
@@ -118,7 +120,11 @@ object Checks {
                 f.imeEnabled -> Item(ime, State.WARN, s(R.string.chk_not_default), f.imeFix)
                 else -> Item(ime, State.BAD, s(R.string.chk_not_enabled), f.imeFix)
             },
-            if (accessibilityOn) Item(a11y, State.OK, s(R.string.chk_a11y_ok)) else Item(a11y, State.BAD, s(R.string.chk_not_on), accessibilityFix),
+            when {
+                accessibilityOn -> Item(a11y, State.OK, s(R.string.chk_a11y_ok))
+                f.accessibilityCrashed -> Item(a11y, State.BAD, s(R.string.chk_a11y_crashed), accessibilityFix)
+                else -> Item(a11y, State.BAD, s(R.string.chk_not_on), accessibilityFix)
+            },
             if (f.canInstall) Item(install, State.OK, s(R.string.chk_install_ok)) else Item(install, State.BAD, s(R.string.chk_not_allowed), f.installFix),
             if (f.location) Item(location, State.OK, s(R.string.chk_location_ok))
             else Item(location, State.WARN, s(R.string.chk_location_no), Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${f.pkg}"))),
@@ -232,6 +238,7 @@ object Checks {
             .put("defaultIme", Settings.Secure.getString(cr, Settings.Secure.DEFAULT_INPUT_METHOD) ?: "")
             .put("enabledImes", JSONArray(imm.enabledInputMethodList.map { it.id }))
             .put("accessibilityServices", Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+            .put("accessibilityBound", Setup.accessibilityServiceActive(ctx))
             .put("usbDebugging", Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1)
             .put("adbPort5555", adbPort)
             // 关掉后，系统认为连接了实体键盘时虚拟键盘不弹出

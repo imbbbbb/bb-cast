@@ -173,8 +173,9 @@ class MainActivity : Activity() {
             }
             !state.accessibilityOn && !accessibilityDismissed -> {
                 setStatus(getString(R.string.st_a11y_off), Ui.DOT_WARN)
+                val reason = getString(if (Setup.accessibilityCrashed(this)) R.string.pill_a11y_crashed else R.string.a11y_off_reason)
                 showError(
-                    R.drawable.ic_access, Ui.TEAL, getString(R.string.a11y_off_title), getString(R.string.a11y_off_reason),
+                    R.drawable.ic_access, Ui.TEAL, getString(R.string.a11y_off_title), reason,
                     getString(R.string.btn_turn_on) to { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     getString(R.string.btn_later) to { accessibilityDismissed = true; render() },
                 )
@@ -269,7 +270,10 @@ class MainActivity : Activity() {
 
         when {
             !state.imeIsOurs -> showPill(getString(R.string.pill_ime), getString(R.string.btn_go_settings)) { pickIme() }
-            !state.accessibilityOn -> showPill(getString(R.string.pill_a11y), getString(R.string.btn_turn_on)) {
+            !state.accessibilityOn -> showPill(
+                getString(if (Setup.accessibilityCrashed(this)) R.string.pill_a11y_crashed else R.string.pill_a11y),
+                getString(R.string.btn_turn_on),
+            ) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             // 在线升级在主界面顶部提示条集中提醒；手动检查详情见“关于”页

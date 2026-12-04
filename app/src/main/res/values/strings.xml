@@ -347,4 +347,6 @@
     <string name="touch_not_long_clickable">No long-pressable control under the cursor (%1$s)</string>
     <string name="touch_not_scrollable">No scrollable view under the cursor</string>
     <string name="touch_drag_needs_adb">Press-and-drag requires \"Enhanced · ADB debugging\"</string>
+    <string name="chk_a11y_crashed">Disconnected · Turn off and back on in settings</string>
+    <string name="pill_a11y_crashed">Accessibility disconnected: turn BB Cast off and back on in Accessibility settings</string>
 </resources>

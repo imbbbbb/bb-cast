@@ -1,15 +1,18 @@
 package com.bbcast.tv
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -52,12 +55,51 @@ object Setup {
     fun imeEnabled(ctx: Context) =
         ctx.getSystemService(InputMethodManager::class.java).enabledInputMethodList.any { it.packageName == ctx.packageName }
 
-    /** 系统设置里是否已开启 BB Cast 无障碍服务（按组件名精确匹配，避免 uiautomator dump 临时解绑服务时界面闪烁） */
-    fun accessibilityOn(ctx: Context): Boolean {
+    /** 系统设置里是否已勾选 BB Cast 无障碍服务（按组件名精确匹配） */
+    fun accessibilitySettingOn(ctx: Context): Boolean {
         val me = ComponentName(ctx, BbAccessibilityService::class.java)
-        val raw = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        return raw.split(':').any { ComponentName.unflattenFromString(it) == me }
+        val raw = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        val on = raw != null && raw.split(':').any { ComponentName.unflattenFromString(it) == me }
+        if (!on) settingUnboundSince = 0L
+        return on
     }
+
+    @Volatile private var settingUnboundSince = 0L
+
+    fun noteAccessibilityBound() { settingUnboundSince = 0L }
+
+    fun noteAccessibilityUnbound() { settingUnboundSince = SystemClock.elapsedRealtime() }
+
+    /** 系统已绑定本无障碍服务，且未处于系统 Crashed services 隔离态 */
+    fun accessibilityServiceActive(ctx: Context): Boolean {
+        if (BbAccessibilityService.instance == null) return false
+        val me = ComponentName(ctx, BbAccessibilityService::class.java)
+        return ctx.getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { ComponentName(it.resolveInfo.serviceInfo.packageName, it.resolveInfo.serviceInfo.name) == me }
+    }
+
+    /**
+     * 系统设置显示已开启，但服务连续 5 秒仍未处于正常激活态（进程异常退出后被系统记入 Crashed services）。
+     * 5 秒宽限期兼顾开机启动、刚打开开关与 uiautomator dump 临时解绑，避免界面闪烁。
+     */
+    fun accessibilityCrashed(ctx: Context): Boolean {
+        if (!accessibilitySettingOn(ctx) || ServerService.restoringAccessibility) return false
+        if (accessibilityServiceActive(ctx)) {
+            settingUnboundSince = 0L
+            return false
+        }
+        val now = SystemClock.elapsedRealtime()
+        val since = settingUnboundSince
+        if (since == 0L) {
+            settingUnboundSince = now
+            return false
+        }
+        return now - since >= 5000L
+    }
+
+    /** 无障碍服务实际可用 */
+    fun accessibilityOn(ctx: Context): Boolean = accessibilitySettingOn(ctx) && !accessibilityCrashed(ctx)
 
     private fun adbOn(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
 
@@ -99,7 +141,7 @@ object Setup {
             R.string.g_a11y_note,
             R.drawable.ic_access, Ui.TEAL,
             ::accessibilityOn,
-            { ctx -> ctx.getString(if (accessibilityOn(ctx)) R.string.g_on else R.string.g_not_on) },
+            { ctx -> ctx.getString(when { accessibilityOn(ctx) -> R.string.g_on; accessibilityCrashed(ctx) -> R.string.chk_a11y_crashed; else -> R.string.g_not_on }) },
             R.string.g_open_a11y_settings to { _ -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
             listOf(Triple(R.string.g_adb_on, { act -> viaAdb(act, R.string.g_adb_on_what) { Adb.enableAccessibility(it) } }, ::adbOn)),
             "adb shell settings put secure enabled_accessibility_services com.bbcast.tv/.BbAccessibilityService && adb shell settings put secure accessibility_enabled 1",

@@ -347,4 +347,6 @@
     <string name="touch_not_long_clickable">カーソル位置に長押しできる要素がありません（%1$s）</string>
     <string name="touch_not_scrollable">カーソル位置にスクロールできる領域がありません</string>
     <string name="touch_drag_needs_adb">長押しドラッグには「拡張 · ADB デバッグ」が必要です</string>
+    <string name="chk_a11y_crashed">切断 · 設定で一度オフにして再度オンにしてください</string>
+    <string name="pill_a11y_crashed">ユーザー補助サービスが切断されました：設定で一度オフにしてから再度オンにしてください</string>
 </resources>
