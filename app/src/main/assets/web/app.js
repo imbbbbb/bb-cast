@@ -47,10 +47,17 @@ $$('.diag').forEach(a => a.href = '/api/diag?' + tokenQuery());
 const deskQuery = matchMedia('(min-width: 900px) and (pointer: fine)');
 const isDesk = () => deskQuery.matches;
 const tpad = $('#tpad');
-const syncTpadHint = () => { tpad.dataset.hint = t(isDesk() ? 'touch_desk_hint' : 'touch_hint'); };
-deskQuery.addEventListener('change', () => { document.body.classList.toggle('desk', isDesk()); syncTpadHint(); });
-document.body.classList.toggle('desk', isDesk());
-syncTpadHint();
+const fileInput = $('#file');
+const APK_ACCEPT = '.apk,application/vnd.android.package-archive';
+// iOS/iPadOS 的 WebKit 将 vnd.android.package-archive 与本地 .apk 后缀映射为两个互不兼容的动态 UTI，导致文件置灰；
+// 触屏端（含连接妙控键盘的 iPad）及移动端补入 application/octet-stream（映射 public.data，且不触发照片图库菜单），纯桌面端保留精准 .apk 过滤
+const syncLayout = () => {
+  document.body.classList.toggle('desk', isDesk());
+  tpad.dataset.hint = t(isDesk() ? 'touch_desk_hint' : 'touch_hint');
+  fileInput.accept = !isDesk() || navigator.maxTouchPoints > 0 ? `${APK_ACCEPT},application/octet-stream` : APK_ACCEPT;
+};
+deskQuery.addEventListener('change', syncLayout);
+syncLayout();
 
 let page;
 let rmode = 'keys';
@@ -570,7 +577,6 @@ ta.addEventListener('keydown', e => {
 // ---------- 上传 ----------
 // 列表就是电视上的推送记录（所有页面看到的一样）；本页正在传的文件叠加实时进度和“取消”。
 // 一次选的多个文件先整批请电视确认（设计稿“接收 3 个安装包？”），确认后一个个上传
-const fileInput = $('#file');
 $('#drop').onclick = () => fileInput.click();
 fileInput.onchange = () => { addFiles([...fileInput.files]); fileInput.value = ''; };
 
@@ -593,17 +599,24 @@ function day(time) {
 // 与电视端 Ui.appColors 一致
 const color = name => [...name].reduce((h, c) => h + c.charCodeAt(0), 0) % 6;
 
+// 兼容微信接收 APK 时自动附加的数字后缀（如 foo.apk.1、foo.apk.1.1），还原为真实 .apk 文件名
+const apkName = name => name.replace(/(\.apk)(?:\.\d+|\(\d+\))+$/i, '$1');
+
 async function addFiles(files) {
   pushHint.textContent = '';
-  const apks = files.filter(f => /\.apk$/i.test(f.name));
-  for (const f of files) if (!apks.includes(f)) rejected.unshift(f.name);
+  const apks = [];
+  for (const f of files) {
+    const name = apkName(f.name);
+    if (/\.apk$/i.test(name)) apks.push({ file: f, name });
+    else rejected.unshift(f.name);
+  }
   renderPushes();
   if (!apks.length) return;
-  const r = await api('/api/push', { method: 'POST', body: JSON.stringify({ files: apks.map(f => ({ name: f.name, size: f.size })) }) });
+  const r = await api('/api/push', { method: 'POST', body: JSON.stringify({ files: apks.map(a => ({ name: a.name, size: a.file.size })) }) });
   const body = await r.json();
   // 电视拒绝时记录里会写“电视已拒绝”；弹不出确认、空间不足等没有记录，在这里说明
   if (!r.ok) { pushHint.textContent = body.reason; return; }
-  body.ids.forEach((id, i) => { mine.add(id); queue.push({ id, file: apks[i] }); });
+  body.ids.forEach((id, i) => { mine.add(id); queue.push({ id, file: apks[i].file }); });
   next();
 }
 

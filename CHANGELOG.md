@@ -10,6 +10,16 @@
 
 ### [Unreleased]
 
+### [1.1.3] - 2026-12-10
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 支持直接选择并推送微信接收时自动改名的 `.apk.1` 安装包，推送时自动还原为 `.apk` 文件名。
+
+#### 修复
+- 修复在 iPhone / iPad（Safari 及所有 iOS 浏览器）及部分安卓文件管理器中选择推送文件时，`.apk` 安装包显示为灰色无法点选的问题（#2）。
+
 ### [1.1.2] - 2026-12-05
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -56,6 +66,16 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.3] - 2026-12-10
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- Direct selection and push support for `.apk.1` package files automatically renamed by WeChat, restoring their `.apk` filename on push.
+
+#### Fixed
+- Fixed `.apk` files appearing greyed out and unselectable in the system file picker on iPhone / iPad (Safari and all iOS browsers) and certain Android file managers (#2).
+
 ### [1.1.2] - 2026-12-05
 
 License unchanged (PolyForm Noncommercial 1.0.0).
@@ -92,7 +112,8 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/imbbbbb/bb-cast/compare/v1.0.0...v1.1.0

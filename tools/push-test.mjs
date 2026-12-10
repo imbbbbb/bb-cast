@@ -2,7 +2,7 @@
 // 先 adb forward tcp:16688 tcp:6688，电视停在 BB Cast 主界面，无障碍已开启；先用 tools/make-test-apks.sh /tmp/bb-apks 生成测试 APK。
 // 用法：node tools/push-test.mjs <BB Cast 的 APK（测自我升级）>
 import { execSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 
 // BROWSER=webkit 用 Safari 内核跑，默认 chromium
 const pw = await import('playwright');
@@ -122,9 +122,17 @@ await installDialog('install');
 await rowIs('nolauncher.apk', /没有桌面入口|KB ·/);
 ok((await row('nolauncher.apk')).buttons.includes('打开(置灰)'), `没有桌面入口：${JSON.stringify(await row('nolauncher.apk'))}`);
 
-// 6. 卸载后“打开”消失（4.9a）
+// 6. 卸载后“打开”消失（4.9a），以及微信自动重命名的 .apk.1 直接推送还原文件名并安装
 sh('adb uninstall com.bbcast.testapp');
 ok(await rowIs('launcher-v2.apk', /已卸载/) && !(await row('launcher-v2.apk')).buttons.length, '应用被卸载后显示“已卸载”，没有“打开”按钮');
+copyFileSync(`${APKS}/launcher-v2.apk`, `${OUT}/wechat-send.apk.1`);
+await p.setInputFiles('#file', `${OUT}/wechat-send.apk.1`);
+ok(await rowIs('wechat-send.apk', /等待电视确认/), '微信 .apk.1 文件自动还原为 .apk 请求电视确认');
+await sleep(800);
+key('DPAD_CENTER');
+await installDialog('install');
+ok(await rowIs('wechat-send.apk', /KB · \d\d:\d\d/), `微信 .apk.1 安装成功：${(await row('wechat-send.apk')).small}`);
+sh('adb uninstall com.bbcast.testapp');
 await p.screenshot({ path: `${OUT}/phone-records.png`, fullPage: true });
 tvShot('6-home');
 

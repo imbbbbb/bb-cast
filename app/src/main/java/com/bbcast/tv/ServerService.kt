@@ -253,11 +253,15 @@ class ServerService : Service() {
             Remote.setMode(Remote.Mode.STANDARD)
             call.json(JSONObject())
         }
-        // 推送：先为一批文件请求电视确认（最多等 60 秒），再逐个上传。文件名只用于显示
+        // 推送：先为一批文件请求电视确认（最多等 60 秒），再逐个上传。文件名只用于显示（自动还原微信附加的 .apk.1 后缀）
         post("/api/push") {
             val arr = JSONObject(call.receiveText()).getJSONArray("files")
             val files = (0 until arr.length()).map { arr.getJSONObject(it) }
-                .map { it.getString("name").substringAfterLast('/').substringAfterLast('\\') to it.getLong("size") }
+                .map {
+                    val name = it.getString("name").substringAfterLast('/').substringAfterLast('\\')
+                        .replace(Regex("(\\.apk)(?:\\.\\d+|\\(\\d+\\))+$", RegexOption.IGNORE_CASE), "$1")
+                    name to it.getLong("size")
+                }
             if (files.isEmpty() || files.any { !it.first.endsWith(".apk", ignoreCase = true) || it.second <= 0 }) {
                 call.json(JSONObject().put("reason", call.text(Msg(R.string.push_apk_only))), HttpStatusCode.BadRequest)
                 return@post

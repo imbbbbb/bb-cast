@@ -9,11 +9,11 @@ English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.i
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions, which you can turn off (see [Online updates](#online-updates)).
 
-Current version: `1.1.2`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.1.3`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
-- **Push and install**: choose APK files on your phone, or drag them onto the web page on your computer, several at once. The TV first asks "Receive xx.apk?"; the upload starts only after you accept, then Android shows its install prompt. Both the web page and the TV keep a history with progress, results and the reason for any failure (older version, signature conflict, not enough storage, cancelled…). Installed apps can be opened with one click.
+- **Push and install**: choose APK files on your phone (including `.apk.1` files renamed by WeChat), or drag them onto the web page on your computer, several at once. The TV first asks "Receive xx.apk?"; the upload starts only after you accept, then Android shows its install prompt. Both the web page and the TV keep a history with progress, results and the reason for any failure (older version, signature conflict, not enough storage, cancelled…). Installed apps can be opened with one click.
 - **Remote typing**: when you open a text field on the TV, the BB Cast keyboard appears and the web page switches to "Input". What you type on your phone, including Chinese, appears in the TV's text field as you type. You can also type with the TV remote (or by touch on touchscreen devices) on the BB Cast keyboard (pinyin, English, symbols), and switch back to the system keyboard with the globe key.
 - **Remote control**: D-pad, OK, Back, Home, Menu, volume, mute, TV settings and standby; hold the D-pad or volume keys to repeat. Switch the remote tab to **Trackpad** for a translucent dot cursor (slide to move, tap to click, two-finger scroll, press-and-hold; supports full-screen touch and press-and-drag under ADB debugging, and accessibility node clicks in other modes for sideloaded phone apps). On a computer you can use both the keyboard and mouse. The remote page shows a periodically refreshed screenshot of what's on the TV (requires Android 11+ and the Accessibility service).
 - **Several TVs**: when more than one TV on your network runs BB Cast, you can switch between them on the web page.
@@ -114,6 +114,7 @@ The "Can't open it?" panel next to the QR code on the TV says the same:
 - **Force stop**: see the note under First-time setup.
 - **IPv4 local networks only**.
 - **Blocked by Google Play Protect**: on devices with Google services, BB Cast is currently classified as harmful and its installation is blocked; see Install.
+- **TVs and boxes running a 32-bit OS**: some devices with 2 GB of RAM or less (such as the standard tube-shaped Nvidia Shield TV 2019, certain streaming sticks and smart TVs) run a 32-bit Android OS (`armeabi-v7a`). They can install and run BB Cast normally, but Android cannot install third-party APKs built only for 64-bit (`arm64-v8a`), which show up as "Incompatible with this TV" in the push history.
 - **No Japanese, Korean or Zhuyin input on the TV keyboard**: see Languages under Features.
 - **Plain http on the local network**: traffic between your phone and the TV is not encrypted. Please use BB Cast on your own home network.
 
