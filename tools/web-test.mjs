@@ -79,9 +79,10 @@ ok((await p.inputValue('#text')) === '', '“发送”后手机输入框清空')
 ok((await p.textContent('#recent')).includes('bbcast'), '最近发送里有刚发的文字');
 await p.screenshot({ path: `${OUT}/phone-input.png` });
 
-// 上传：手机端补入 application/octet-stream 防止 iOS/安卓文件选择器将 .apk 置灰；非 APK 直接拒绝，不请求电视确认
+// 上传：手机端不设 accept 防止 Android WebView 白名单与 iOS 自定义 UTI 将 .apk 置灰，静态资源带 no-cache；非 APK 直接拒绝
 await p.tap('.pseg [data-page=upload]');
-ok((await p.getAttribute('#file', 'accept')).includes('application/octet-stream'), '手机版文件选择包含 application/octet-stream');
+ok((await p.getAttribute('#file', 'accept')) === null, '手机版文件选择不设 accept 过滤');
+ok((await fetch(`${BASE}/web/app.js`)).headers.get('cache-control') === 'no-cache', '网页静态资源返回 Cache-Control: no-cache');
 writeFileSync(`${OUT}/note.txt`, 'hello');
 await p.setInputFiles('#file', [`${OUT}/note.txt`]);
 ok((await p.textContent('.row small')).includes('note.txt 不是 APK'), '非 APK 文件被拒绝并提示文件名');
@@ -132,7 +133,7 @@ ok(!/LEFT/.test((await tvKeys()).slice(log3.length)), '光标在输入框里时�
 await d.setViewportSize({ width: 820, height: 800 });
 await sleep(300);
 ok(!(await d.isVisible('.side')) && await d.isVisible('.pseg'), '窗口宽度小于 900 px 时自动切到手机版');
-ok((await d.getAttribute('#file', 'accept')).includes('application/octet-stream'), '切到窄屏手机版时同步放宽文件选择 accept');
+ok((await d.getAttribute('#file', 'accept')) === null, '切到窄屏手机版时同步移除文件选择 accept');
 await d.screenshot({ path: `${OUT}/desk-narrow.png` });
 
 // ---------- 手动输入地址：等待电视确认 ----------

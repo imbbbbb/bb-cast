@@ -178,6 +178,7 @@ class ServerService : Service() {
         val ctx = this@ServerService
 
         get("/") {
+            call.response.header(HttpHeaders.CacheControl, "no-cache")
             call.respondBytes(assets.open("web/index.html").use { it.readBytes() }, ContentType.Text.Html)
         }
         // 网页用到的静态文件（assets/web/ 下），文件名只允许字母数字和 . _ -，不能跳出这个目录
@@ -187,6 +188,7 @@ class ServerService : Service() {
                 call.respondText("找不到 $file", status = HttpStatusCode.NotFound)
                 return@get
             }
+            call.response.header(HttpHeaders.CacheControl, "no-cache")
             call.respondBytes(assets.open("web/$file").use { it.readBytes() }, ContentType.defaultForFileExtension(file.substringAfterLast('.')))
         }
         webSocket("/ws") {

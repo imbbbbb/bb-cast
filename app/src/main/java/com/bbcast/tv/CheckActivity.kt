@@ -1,7 +1,6 @@
 package com.bbcast.tv
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -10,7 +9,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 /**
  * 自检页：上方四项核心功能（推送安装、远程输入、遥控、截屏）能否使用；下方是“权限 / 按键通道 / 其他 + 资源”详情。
@@ -126,21 +124,11 @@ class CheckActivity : Activity() {
             tile.tag = "feature/${feature.id}"
             tile.isFocusable = true
             Ui.scaleOnFocus(tile)
-            tile.setOnClickListener { openSettings(fix) }
+            tile.setOnClickListener { Setup.openSettings(this, fix) }
         }
         features.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
             if (features.childCount > 0) marginStart = Ui.dp(this@CheckActivity, 13f)
         })
-    }
-
-    private fun openSettings(intent: android.content.Intent) {
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            // 部分电视精简掉了对应的系统设置页，这里给出提示
-            Toast.makeText(this, getString(R.string.no_settings_page), Toast.LENGTH_LONG).show()
-            Diag.log("设置页不存在：${intent.action}")
-        }
     }
 
     private var shownSignature = ""
@@ -214,7 +202,7 @@ class CheckActivity : Activity() {
             row.isFocusable = true
             row.setBackgroundResource(R.drawable.bg_item)
             Ui.scaleOnFocus(row)
-            row.setOnClickListener { openSettings(fix) }
+            row.setOnClickListener { Setup.openSettings(this, fix) }
         }
         return row
     }

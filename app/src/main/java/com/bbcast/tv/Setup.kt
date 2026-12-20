@@ -3,6 +3,7 @@ package com.bbcast.tv
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -172,6 +173,23 @@ object Setup {
     val count = steps.size + 1
 
     fun step(i: Int) = steps[i]
+
+    /** 打开系统设置页；部分电视精简了对应系统页时，跳到内置了 ADB 一键开启与命令说明的对应引导步骤，其余提示不存在 */
+    fun openSettings(act: Activity, intent: Intent) {
+        try {
+            act.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            val step = when (intent.action) {
+                Settings.ACTION_INPUT_METHOD_SETTINGS -> 0
+                Settings.ACTION_ACCESSIBILITY_SETTINGS -> 1
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES -> 2
+                else -> -1
+            }
+            if (step >= 0) act.startActivity(GuideActivity.step(act, step))
+            else Toast.makeText(act, act.getString(R.string.no_settings_page), Toast.LENGTH_LONG).show()
+            Diag.log("设置页不存在：${intent.action}")
+        }
+    }
 
     private fun locationGranted(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

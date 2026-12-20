@@ -10,6 +10,14 @@
 
 ### [Unreleased]
 
+### [1.1.4] - 2026-12-20
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 修复
+- 彻底修复在微信内置浏览器、国产手机系统浏览器（Android `WebView`）及装有自定义 `.apk` 类型声明应用的 iPhone / iPad 上，推送选文件时 `.apk` 依然置灰无法点选的问题；同时为内置网页静态资源增加 `Cache-Control: no-cache` 防止升级后沿用旧版脚本缓存（#2）。
+- 修复在精简了系统无障碍或输入法设置页的定制电视（如部分小米电视）上，从主界面点击“去开启 / 去设置”时因 `ActivityNotFoundException` 崩溃的问题：自动跳转至内置 ADB 一键设置与命令说明的对应引导步骤（#2）。
+
 ### [1.1.3] - 2026-12-10
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -66,6 +74,14 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.4] - 2026-12-20
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Fixed
+- Completely fixed `.apk` files remaining greyed out in the file picker under WeChat's built-in browser, OEM Android `WebView` browsers, and iPhones / iPads where third-party apps register custom `.apk` UTIs, by removing `accept` filtering on mobile/touch devices and serving built-in web assets with `Cache-Control: no-cache` (#2).
+- Fixed an `ActivityNotFoundException` crash when clicking "Turn on / Go to settings" from the home screen on custom TV ROMs (such as certain Xiaomi TVs) that strip system Accessibility or Input Method settings pages, falling back to the corresponding built-in setup guide step with one-click ADB setup (#2).
+
 ### [1.1.3] - 2026-12-10
 
 License unchanged (PolyForm Noncommercial 1.0.0).
@@ -112,7 +128,8 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.3...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.4...HEAD
+[1.1.4]: https://github.com/imbbbbb/bb-cast/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/imbbbbb/bb-cast/compare/v1.1.0...v1.1.1

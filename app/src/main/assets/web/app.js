@@ -48,13 +48,13 @@ const deskQuery = matchMedia('(min-width: 900px) and (pointer: fine)');
 const isDesk = () => deskQuery.matches;
 const tpad = $('#tpad');
 const fileInput = $('#file');
-const APK_ACCEPT = '.apk,application/vnd.android.package-archive';
-// iOS/iPadOS 的 WebKit 将 vnd.android.package-archive 与本地 .apk 后缀映射为两个互不兼容的动态 UTI，导致文件置灰；
-// 触屏端（含连接妙控键盘的 iPad）及移动端补入 application/octet-stream（映射 public.data，且不触发照片图库菜单），纯桌面端保留精准 .apk 过滤
+// 手机/平板/触屏端不设 accept：Android WebView 的 FileChooserParams 白名单不含 .apk（设 octet-stream 会反向排斥 .apk 导致置灰），
+// iOS 上第三方 App 注册的自定义 .apk UTI 也可能不归属 public.data；移除 accept 让各端走系统根通配（*/* / public.item），由前端与电视端双重校验
 const syncLayout = () => {
   document.body.classList.toggle('desk', isDesk());
   tpad.dataset.hint = t(isDesk() ? 'touch_desk_hint' : 'touch_hint');
-  fileInput.accept = !isDesk() || navigator.maxTouchPoints > 0 ? `${APK_ACCEPT},application/octet-stream` : APK_ACCEPT;
+  if (isDesk() && !(navigator.maxTouchPoints > 0)) fileInput.accept = '.apk,application/vnd.android.package-archive';
+  else fileInput.removeAttribute('accept');
 };
 deskQuery.addEventListener('change', syncLayout);
 syncLayout();

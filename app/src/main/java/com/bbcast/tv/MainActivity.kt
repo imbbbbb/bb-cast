@@ -155,7 +155,7 @@ class MainActivity : Activity() {
             ip.isEmpty() -> {
                 setStatus(getString(R.string.st_waiting_net), Ui.DOT_IDLE)
                 showError(R.drawable.ic_nowifi, Ui.GRAY, getString(R.string.no_network), getString(R.string.no_network_reason),
-                    getString(R.string.btn_network_settings) to { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) })
+                    getString(R.string.btn_network_settings) to { Setup.openSettings(this, Intent(Settings.ACTION_WIFI_SETTINGS)) })
             }
             // 增强模式连不上：整屏提示（设计稿），不自动切回标准模式，由用户选
             state.remote.error != null && !state.remote.connecting -> {
@@ -176,7 +176,7 @@ class MainActivity : Activity() {
                 val reason = getString(if (Setup.accessibilityCrashed(this)) R.string.pill_a11y_crashed else R.string.a11y_off_reason)
                 showError(
                     R.drawable.ic_access, Ui.TEAL, getString(R.string.a11y_off_title), reason,
-                    getString(R.string.btn_turn_on) to { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    getString(R.string.btn_turn_on) to { Setup.openSettings(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     getString(R.string.btn_later) to { accessibilityDismissed = true; render() },
                 )
             }
@@ -274,7 +274,7 @@ class MainActivity : Activity() {
                 getString(if (Setup.accessibilityCrashed(this)) R.string.pill_a11y_crashed else R.string.pill_a11y),
                 getString(R.string.btn_turn_on),
             ) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                Setup.openSettings(this, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             // 在线升级在主界面顶部提示条集中提醒；手动检查详情见“关于”页
             else -> when (val u = Update.state) {
@@ -419,7 +419,7 @@ class MainActivity : Activity() {
     /** BB Cast 已启用时弹出系统输入法选择框；还没启用时只能去输入法设置页 */
     private fun pickIme() {
         if (Setup.imeEnabled(this)) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        else startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        else Setup.openSettings(this, Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
     }
 
     private fun restartServer() {

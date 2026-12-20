@@ -2,6 +2,7 @@ package com.bbcast.tv
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -19,6 +20,7 @@ class GuideActivity : Activity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Ui.fit(base))
 
     private var index = 0
+    private var singleStep = false
     private lateinit var bar: LinearLayout
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
@@ -56,7 +58,7 @@ class GuideActivity : Activity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(content, LinearLayout.LayoutParams(Ui.dp(this, 620f), 0, 1f))
         prev = Ui.button(this, getString(R.string.btn_prev)) { show(index - 1) }
-        next = Ui.button(this, "") { if (index == Setup.count - 1) done() else show(index + 1) }
+        next = Ui.button(this, "") { if (singleStep) finish() else if (index == Setup.count - 1) done() else show(index + 1) }
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(prev)
@@ -69,7 +71,12 @@ class GuideActivity : Activity() {
             setBackgroundResource(R.drawable.bg_screen)
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         })
-        show(0)
+        singleStep = intent.hasExtra("step")
+        if (singleStep) {
+            bar.visibility = View.GONE
+            subtitle.visibility = View.GONE
+        }
+        show(intent.getIntExtra("step", 0).coerceIn(0, Setup.count - 1))
     }
 
     override fun onResume() {
@@ -86,7 +93,7 @@ class GuideActivity : Activity() {
 
     @Deprecated("Activity 的返回键回调")
     override fun onBackPressed() {
-        if (index > 0) show(index - 1) else super.onBackPressed()
+        if (!singleStep && index > 0) show(index - 1) else super.onBackPressed()
     }
 
     private fun show(i: Int) {
@@ -108,8 +115,8 @@ class GuideActivity : Activity() {
             content.addView(Ui.text(this, getString(R.string.update_guide_note), 10.5f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 13f))
             wasDone = true
         }
-        prev.visibility = if (i > 0) View.VISIBLE else View.GONE
-        next.text = getString(if (i == Setup.count - 1) R.string.btn_done else R.string.btn_continue)
+        prev.visibility = if (!singleStep && i > 0) View.VISIBLE else View.GONE
+        next.text = getString(if (singleStep || i == Setup.count - 1) R.string.btn_done else R.string.btn_continue)
         render()
         // 没设好时焦点放在去设置的按钮上，设好了放在“继续”
         // FOCUSABLES_ALL：触屏设备处在触摸模式时 getFocusables 返回空
@@ -151,6 +158,8 @@ class GuideActivity : Activity() {
     companion object {
         /** 还没走过引导：主界面启动时打开它 */
         fun needed(ctx: Context) = !prefs(ctx).getBoolean("guided", false)
+
+        fun step(ctx: Context, step: Int) = Intent(ctx, GuideActivity::class.java).putExtra("step", step)
 
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE)
     }
