@@ -46,7 +46,7 @@ object Checks {
         val location = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val serverOk = ServerService.startError == null
 
-        val accessibilityFix = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        val accessibilityFix = Setup.accessibilitySettingsIntent(ctx) ?: Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         val imeFix = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
         val installFix = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$pkg"))
         val remoteFix = SettingsActivity.page(ctx, SettingsActivity.Page.REMOTE)
@@ -89,7 +89,7 @@ object Checks {
             else -> listOf((a11yCrashedNote ?: s(R.string.need_a11y)) to f.accessibilityFix)
         }
         return listOf(
-            feature("push", R.string.feat_push, R.drawable.ic_download, Ui.BLUE, push),
+            feature("push", R.string.feat_push, R.drawable.ic_download, Ui.BLUE, push, partial = f.canInstall && !f.accessibilityOn),
             feature("input", R.string.feat_input, R.drawable.ic_kb, Ui.GRAY, input),
             feature("remote", R.string.feat_remote, R.drawable.ic_remote, Ui.INDIGO, remote, partial = remote.size == 1 && !enhancedDown),
             feature("shot", R.string.feat_shot, R.drawable.ic_screenshot, Ui.TEAL, shot),
@@ -231,8 +231,8 @@ object Checks {
         val pages = JSONObject()
         for (i in 0 until Setup.count - 1) {
             val step = Setup.step(i)
-            val intent = step.settings?.second?.invoke(ctx) ?: continue
-            pages.put(Lang.log(step.title), intent.resolveActivity(ctx.packageManager) != null)
+            val intent = step.settings?.second?.invoke(ctx)
+            pages.put(Lang.log(step.title), intent != null && intent.resolveActivity(ctx.packageManager) != null)
         }
         return JSONObject()
             .put("defaultIme", Settings.Secure.getString(cr, Settings.Secure.DEFAULT_INPUT_METHOD) ?: "")
@@ -245,6 +245,7 @@ object Checks {
             .put("showImeWithHardKeyboard", Settings.Secure.getInt(cr, "show_ime_with_hard_keyboard", 0) == 1)
             .put("highTextContrast", Settings.Secure.getInt(cr, "high_text_contrast_enabled", 0) == 1)
             .put("launcher", home?.activityInfo?.packageName ?: "")
+            .put("settingsApp", Setup.androidSettingsIntent(ctx)?.resolveActivity(ctx.packageManager)?.packageName ?: "")
             .put("settingsPages", pages)
             // 电视的系统语言（导出时 ctx 被换成了中文，不能用它）；按应用设置的语言另记
             .put("locale", android.content.res.Resources.getSystem().configuration.locales.toLanguageTags())

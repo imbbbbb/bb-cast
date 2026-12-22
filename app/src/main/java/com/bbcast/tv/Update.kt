@@ -82,7 +82,7 @@ object Update {
         state = State.Downloading(latest, 0)
         val app = ctx.applicationContext
         thread {
-            val f = File(app.cacheDir, "update.apk")
+            val f = File(app.cacheDir.apply { mkdirs() }, "update.apk")
             try {
                 downloadWithFallback(latest, f) { state = State.Downloading(latest, it) }
                 val bad = verify(f.length(), sha256(f), latest)

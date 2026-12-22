@@ -37,7 +37,7 @@
     <string name="feat_server_down">Web サービスが停止中です</string>
     <string name="feat_ok">利用可能</string>
     <string name="need_install">アプリのインストールを許可してください</string>
-    <string name="need_a11y_confirm">ユーザー補助が必要（受信確認）</string>
+    <string name="need_a11y_confirm">バックグラウンド受信はユーザー補助が必要（BB Cast 画面を開いていれば直接プッシュ可）</string>
     <string name="need_ime_default">BB Cast を既定の入力方法に</string>
     <string name="need_ime_for_dpad">方向キーは既定の入力方法が必要</string>
     <string name="need_a11y_back_home">戻る・ホームにはユーザー補助が必要です</string>
@@ -108,7 +108,7 @@
     <string name="push_uninstalled">アンインストール済み</string>
     <string name="push_no_launcher">ホーム画面にアイコンがありません</string>
     <string name="push_no_space">テレビの空き容量が不足しています：必要 %1$s、残り %2$s</string>
-    <string name="push_paused_a11y">テレビ側のユーザー補助サービスが無効なため確認を表示できず、プッシュを一時停止しました</string>
+    <string name="push_paused_a11y">テレビ側のユーザー補助サービスが無効で BB Cast も開かれていないため確認を表示できず、プッシュを一時停止しました（テレビで BB Cast を開くかユーザー補助を有効にしてください）</string>
     <string name="push_busy">テレビで別のプッシュを確認中です。しばらくしてからお試しください</string>
     <string name="push_waiting_tv">テレビの確認を待っています</string>
     <string name="push_prompt_one">%1$s を受信しますか？</string>
@@ -155,7 +155,7 @@
     <string name="pair_qr_expired">QR コードが失効しました。テレビの QR コードを再度読み取ってください</string>
     <string name="pair_refused_recently">テレビが先ほど拒否しました。しばらくしてからお試しください</string>
     <string name="pair_busy">テレビが別のデバイスの要求を処理中です。しばらくしてからお試しください</string>
-    <string name="pair_no_a11y">テレビ側のユーザー補助サービスが無効なため確認を表示できません。テレビの QR コードを読み取って接続してください</string>
+    <string name="pair_no_a11y">テレビ側のユーザー補助サービスが無効で BB Cast も開かれていないため確認を表示できません。テレビで BB Cast を開くか QR コードを読み取ってください</string>
     <string name="pair_prompt">「%1$s」の接続を許可しますか？</string>
     <string name="pair_allow">許可</string>
     <string name="pair_denied">許可されていません</string>
@@ -277,6 +277,7 @@
     <string name="g_on">オン</string>
     <string name="g_not_on">まだオフです</string>
     <string name="g_open_a11y_settings">ユーザー補助の設定を開く</string>
+    <string name="g_open_sys_settings">Android 設定を開く（デバッグ有効化）</string>
     <string name="g_adb_on">ADB でワンタップ有効化</string>
     <string name="g_adb_on_what">ユーザー補助を有効化</string>
     <string name="g_install_title">BB Cast によるアプリのインストールを許可する</string>

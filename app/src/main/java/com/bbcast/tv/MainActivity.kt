@@ -171,7 +171,8 @@ class MainActivity : Activity() {
                     getString(R.string.btn_use_standard) to { Remote.setMode(Remote.Mode.STANDARD) },
                 )
             }
-            !state.accessibilityOn && !accessibilityDismissed -> {
+            // 既没有无障碍设置页也未开启 ADB 调试的容器系统（如国行三星 Waydroid），引导完成后直接进主界面即可前台推送与输入，仅在顶部提示条提醒
+            !state.accessibilityOn && !accessibilityDismissed && (Setup.accessibilitySettingsIntent(this) != null || Setup.adbOn(this)) -> {
                 setStatus(getString(R.string.st_a11y_off), Ui.DOT_WARN)
                 val reason = getString(if (Setup.accessibilityCrashed(this)) R.string.pill_a11y_crashed else R.string.a11y_off_reason)
                 showError(

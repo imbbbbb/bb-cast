@@ -37,7 +37,7 @@
     <string name="feat_server_down">網頁服務未執行</string>
     <string name="feat_ok">可用</string>
     <string name="need_install">需允許安裝應用程式</string>
-    <string name="need_a11y_confirm">需開啟無障礙（接收確認）</string>
+    <string name="need_a11y_confirm">背景接收需無障礙（打開 BB Cast 畫面可直接推送）</string>
     <string name="need_ime_default">需設 BB Cast 為預設輸入法</string>
     <string name="need_ime_for_dpad">方向鍵需設為預設輸入法</string>
     <string name="need_a11y_back_home">返回、主頁需開啟無障礙</string>
@@ -108,7 +108,7 @@
     <string name="push_uninstalled">已解除安裝</string>
     <string name="push_no_launcher">沒有桌面圖示</string>
     <string name="push_no_space">電視儲存空間不足：需要 %1$s，剩餘 %2$s</string>
-    <string name="push_paused_a11y">電視端無障礙服務未開啟，無法彈出確認，推送已暫停</string>
+    <string name="push_paused_a11y">電視端無障礙服務未開啟且 BB Cast 不在前景，無法彈出確認，推送已暫停（請先在電視上打開 BB Cast 畫面或開啟無障礙）</string>
     <string name="push_busy">電視上正在確認另一批推送，請稍後再試</string>
     <string name="push_waiting_tv">等待電視確認</string>
     <string name="push_prompt_one">接收 %1$s？</string>
@@ -155,7 +155,7 @@
     <string name="pair_qr_expired">QR 碼已失效，請重新掃描電視上的 QR 碼</string>
     <string name="pair_refused_recently">電視剛拒絕過，請稍後再試</string>
     <string name="pair_busy">電視正在處理另一台裝置的請求，請稍後再試</string>
-    <string name="pair_no_a11y">電視端無障礙服務未開啟，無法彈出確認，請掃描電視上的 QR 碼連線</string>
+    <string name="pair_no_a11y">電視端無障礙服務未開啟且 BB Cast 不在前景，無法彈出確認；請先在電視上打開 BB Cast 畫面或掃描 QR 碼連線</string>
     <string name="pair_prompt">允許「%1$s」連線？</string>
     <string name="pair_allow">允許</string>
     <string name="pair_denied">未獲授權</string>
@@ -277,6 +277,7 @@
     <string name="g_on">已開啟</string>
     <string name="g_not_on">還沒開啟</string>
     <string name="g_open_a11y_settings">開啟無障礙設定</string>
+    <string name="g_open_sys_settings">開啟 Android 系統設定（開啟偵錯）</string>
     <string name="g_adb_on">用 ADB 一鍵開啟</string>
     <string name="g_adb_on_what">開啟無障礙</string>
     <string name="g_install_title">允許 BB Cast 安裝應用程式</string>

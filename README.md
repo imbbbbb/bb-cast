@@ -9,7 +9,7 @@ English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.i
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions, which you can turn off (see [Online updates](#online-updates)).
 
-Current version: `1.1.4`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.1.5`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
@@ -115,6 +115,7 @@ The "Can't open it?" panel next to the QR code on the TV says the same:
 - **IPv4 local networks only**.
 - **Blocked by Google Play Protect**: on devices with Google services, BB Cast is currently classified as harmful and its installation is blocked; see Install.
 - **TVs and boxes running a 32-bit OS**: some devices with 2 GB of RAM or less (such as the standard tube-shaped Nvidia Shield TV 2019, certain streaming sticks and smart TVs) run a 32-bit Android OS (`armeabi-v7a`). They can install and run BB Cast normally, but Android cannot install third-party APKs built only for 64-bit (`arm64-v8a`), which show up as "Incompatible with this TV" in the push history.
+- **Containerized Android systems without Accessibility or ADB**: some non-Android TVs running an embedded Android compatibility container (such as certain China-region Samsung Tizen TVs) do not expose Android Accessibility services or ADB debugging. On such TVs, APK push & install and manual device approval still work while BB Cast is open on screen, and remote typing works normally, whereas background push prompts, Back/Home remote keys, trackpad, and screenshots are unavailable.
 - **No Japanese, Korean or Zhuyin input on the TV keyboard**: see Languages under Features.
 - **Plain http on the local network**: traffic between your phone and the TV is not encrypted. Please use BB Cast on your own home network.
 

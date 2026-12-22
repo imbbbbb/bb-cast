@@ -36,7 +36,7 @@ object Setup {
         /** 状态行：已设好 / 还差什么 */
         val state: (Context) -> String,
         /** 去设置的按钮和它打开的设置页 */
-        val settings: Pair<Int, (Context) -> Intent>?,
+        val settings: Pair<Int, (Context) -> Intent?>?,
         /** 其他按钮，只在没设好时显示；第三项决定按钮出不出现 */
         val extra: List<Triple<Int, (Activity) -> Unit, (Context) -> Boolean>>,
         /** 没有设置页时给出的 ADB 命令 */
@@ -102,7 +102,30 @@ object Setup {
     /** 无障碍服务实际可用 */
     fun accessibilityOn(ctx: Context): Boolean = accessibilitySettingOn(ctx) && !accessibilityCrashed(ctx)
 
-    private fun adbOn(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+    fun adbOn(ctx: Context) = Settings.Global.getInt(ctx.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+
+    /** 探测系统的无障碍设置页：标准 ACTION_ACCESSIBILITY_SETTINGS 优先，缺失时尝试 AOSP / TV 设置包中仍导出的显式无障碍 Activity */
+    fun accessibilitySettingsIntent(ctx: Context): Intent? {
+        val pm = ctx.packageManager
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).let { if (it.resolveActivity(pm) != null) return it }
+        val candidates = listOf(
+            ComponentName("com.android.tv.settings", "com.android.tv.settings.accessibility.AccessibilityActivity"),
+            ComponentName("com.android.settings", "com.android.settings.Settings\$AccessibilitySettingsActivity"),
+            ComponentName("com.android.settings", "com.android.settings.AccessibilitySettings"),
+        )
+        for (cn in candidates) {
+            val explicit = Intent().setComponent(cn)
+            if (pm.resolveActivity(explicit, 0)?.activityInfo?.exported == true) return explicit
+        }
+        return null
+    }
+
+    /** 探测安卓系统设置（优先“关于本机”页，便于容器系统如国行三星 Waydroid 进入内部安卓设置尝试开启开发者选项与调试） */
+    fun androidSettingsIntent(ctx: Context): Intent? {
+        val pm = ctx.packageManager
+        return listOf(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            .firstOrNull { it.resolveActivity(pm) != null }
+    }
 
     /** 用本机 ADB 执行，结果用提示条告诉用户；成功与否最终以状态行为准（每秒刷新） */
     private fun viaAdb(act: Activity, whatRes: Int, run: (Context) -> Unit) {
@@ -143,8 +166,12 @@ object Setup {
             R.drawable.ic_access, Ui.TEAL,
             ::accessibilityOn,
             { ctx -> ctx.getString(when { accessibilityOn(ctx) -> R.string.g_on; accessibilityCrashed(ctx) -> R.string.chk_a11y_crashed; else -> R.string.g_not_on }) },
-            R.string.g_open_a11y_settings to { _ -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
-            listOf(Triple(R.string.g_adb_on, { act -> viaAdb(act, R.string.g_adb_on_what) { Adb.enableAccessibility(it) } }, ::adbOn)),
+            R.string.g_open_a11y_settings to ::accessibilitySettingsIntent,
+            listOf(
+                Triple(R.string.g_adb_on, { act -> viaAdb(act, R.string.g_adb_on_what) { Adb.enableAccessibility(it) } }, ::adbOn),
+                Triple(R.string.g_open_sys_settings, { act -> androidSettingsIntent(act)?.let { openSettings(act, it) } },
+                    { ctx -> accessibilitySettingsIntent(ctx) == null && !adbOn(ctx) && androidSettingsIntent(ctx) != null }),
+            ),
             "adb shell settings put secure enabled_accessibility_services com.bbcast.tv/.BbAccessibilityService && adb shell settings put secure accessibility_enabled 1",
         ),
         Step(
@@ -176,8 +203,9 @@ object Setup {
 
     /** 打开系统设置页；部分电视精简了对应系统页时，跳到内置了 ADB 一键开启与命令说明的对应引导步骤，其余提示不存在 */
     fun openSettings(act: Activity, intent: Intent) {
+        val target = if (intent.action == Settings.ACTION_ACCESSIBILITY_SETTINGS) accessibilitySettingsIntent(act) ?: intent else intent
         try {
-            act.startActivity(intent)
+            act.startActivity(target)
         } catch (_: ActivityNotFoundException) {
             val step = when (intent.action) {
                 Settings.ACTION_INPUT_METHOD_SETTINGS -> 0
@@ -197,6 +225,7 @@ object Setup {
     /** 一步的界面：图标、标题、说明、状态行、按钮、（没有设置页时）ADB 命令。状态由所在界面每秒调用 render 刷新 */
     class StepView(private val act: Activity, parent: LinearLayout, private val step: Step) {
         private val status = RemotePane.statusView(act)
+        private val hasSettings: Boolean
         private val extras: List<Pair<TextView, (Context) -> Boolean>>
 
         init {
@@ -216,6 +245,7 @@ object Setup {
             val settings = if (intent != null && intent.resolveActivity(act.packageManager) != null) {
                 Ui.button(act, act.getString(step.settings.first)) { act.startActivity(intent) }.also { buttons.addView(it) }
             } else null
+            hasSettings = settings != null
             extras = step.extra.map { (label, run, show) ->
                 Ui.button(act, act.getString(label)) { run(act) }.also { buttons.addView(it, Ui.wrap(act, start = if (buttons.childCount > 0) 10f else 0f)) } to show
             }
@@ -225,14 +255,25 @@ object Setup {
             }
         }
 
-        /** 只在状态变了时改界面：每秒都重设会让界面一直在重绘（uiautomator 等不到空闲，模拟器实测） */
+        /** 只在状态或按钮显隐实际变化时改界面：每秒无差别重设会让界面持续重绘（uiautomator 等不到空闲，模拟器实测） */
         fun render() {
             val done = step.done(act)
             val state = step.state(act)
-            if (state == status.text.toString()) return
-            status.text = state
-            Ui.setLeading(status, Ui.dot(if (done) Ui.DOT_OK else Ui.DOT_WARN), 7f)
-            for ((b, show) in extras) b.visibility = if (!done && show(act)) View.VISIBLE else View.GONE
+            if (state != status.text.toString()) {
+                status.text = state
+                Ui.setLeading(status, Ui.dot(if (done) Ui.DOT_OK else Ui.DOT_WARN), 7f)
+            }
+            var anyVisible = hasSettings
+            for ((b, show) in extras) {
+                val vis = if (!done && show(act)) View.VISIBLE else View.GONE
+                if (b.visibility != vis) b.visibility = vis
+                if (vis == View.VISIBLE) {
+                    val lp = b.layoutParams as LinearLayout.LayoutParams
+                    val start = if (anyVisible) Ui.dp(act, 10f) else 0
+                    if (lp.marginStart != start) { lp.marginStart = start; b.layoutParams = lp }
+                    anyVisible = true
+                }
+            }
         }
     }
 }

@@ -37,7 +37,7 @@
     <string name="feat_server_down">Web service not running</string>
     <string name="feat_ok">Available</string>
     <string name="need_install">Requires \"Install unknown apps\" permission</string>
-    <string name="need_a11y_confirm">Needs accessibility (receive prompt)</string>
+    <string name="need_a11y_confirm">Background push needs accessibility (keep BB Cast open on TV to push directly)</string>
     <string name="need_ime_default">Set BB Cast as the default input method</string>
     <string name="need_ime_for_dpad">D-pad needs BB Cast as input method</string>
     <string name="need_a11y_back_home">Back and Home require accessibility</string>
@@ -108,7 +108,7 @@
     <string name="push_uninstalled">Uninstalled</string>
     <string name="push_no_launcher">No launcher icon</string>
     <string name="push_no_space">Not enough storage on the TV: needs %1$s, %2$s free</string>
-    <string name="push_paused_a11y">Accessibility service is off on the TV, so the confirmation can\'t show; push paused</string>
+    <string name="push_paused_a11y">Accessibility service is off and BB Cast isn\'t open on the TV, so the confirmation can\'t show; push paused (open BB Cast on the TV first or turn on accessibility)</string>
     <string name="push_busy">The TV is confirming another push; try again later</string>
     <string name="push_waiting_tv">Waiting for TV confirmation</string>
     <string name="push_prompt_one">Receive %1$s?</string>
@@ -155,7 +155,7 @@
     <string name="pair_qr_expired">QR code expired; scan the one on the TV again</string>
     <string name="pair_refused_recently">TV just refused; try again later</string>
     <string name="pair_busy">TV is handling another device\'s request; try again later</string>
-    <string name="pair_no_a11y">Accessibility service is off on the TV, so the confirmation can\'t show; scan the QR code on the TV to connect</string>
+    <string name="pair_no_a11y">Accessibility service is off and BB Cast isn\'t open on the TV, so the confirmation can\'t show; open BB Cast on the TV first or scan its QR code</string>
     <string name="pair_prompt">Allow \"%1$s\" to connect?</string>
     <string name="pair_allow">Allow</string>
     <string name="pair_denied">Not authorized</string>
@@ -277,6 +277,7 @@
     <string name="g_on">On</string>
     <string name="g_not_on">Not on yet</string>
     <string name="g_open_a11y_settings">Open accessibility settings</string>
+    <string name="g_open_sys_settings">Open Android settings (enable debugging)</string>
     <string name="g_adb_on">Turn on with ADB in one step</string>
     <string name="g_adb_on_what">Turn on accessibility</string>
     <string name="g_install_title">Allow BB Cast to install apps</string>

@@ -169,12 +169,21 @@ await until(async () => (await p.textContent('.ptop .conn')) === '已连接', 20
 await sleep(1500);
 ok((await p.$$('.row')).length === count, `强行停止再打开后记录还在（${count} 条），网页自动重连`);
 
-// 9. 无障碍关闭时不接收（2.8a）
+// 9. 无障碍关闭时：BB Cast 在前台仍可回退界面内弹窗确认；退到后台后不接收并提示暂停（2.8a）
 sh('adb shell settings put secure enabled_accessibility_services null');
 await sleep(2500);
 await p.setInputFiles('#file', `${APKS}/launcher-v2.apk`);
-ok(await until(async () => /推送已暂停/.test(await p.textContent('#pushHint')), 5000, '暂停提示'), `无障碍关闭时：${await p.textContent('#pushHint')}`);
+ok(await until(async () => /等待电视确认/.test(await p.$eval('.row:first-child small', s => s.textContent)), 5000, '前台弹窗确认'), '无障碍关闭但 BB Cast 在前台时仍可弹出接收确认');
+await sleep(800);
+tvShot('9a-fg-prompt');
+key('DPAD_DOWN', 'DPAD_CENTER');
+ok(await until(async () => /电视已拒绝/.test(await p.$eval('.row:first-child small', s => s.textContent)), 5000, '前台弹窗拒绝'), '无障碍关闭时前台确认弹窗可正常操作');
+key('HOME');
+await sleep(1500);
+await p.setInputFiles('#file', `${APKS}/launcher-v2.apk`);
+ok(await until(async () => /推送已暂停/.test(await p.textContent('#pushHint')), 5000, '暂停提示'), `无障碍关闭且退到后台时：${await p.textContent('#pushHint')}`);
 sh('adb shell settings put secure enabled_accessibility_services com.bbcast.tv/.BbAccessibilityService');
+sh('adb shell am start --activity-clear-top -n com.bbcast.tv/.MainActivity');
 await sleep(2500);
 
 // 10. 用推送升级 BB Cast 自己（8.2）

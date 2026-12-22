@@ -186,7 +186,7 @@
             const digest = typeof apk.digest === 'string' && apk.digest.startsWith('sha256:')
               ? apk.digest.slice(7)
               : '';
-            const ver = j.tag_name || 'v1.1.4';
+            const ver = j.tag_name || 'v1.1.5';
             data = {
               ver,
               name: apk.name,

@@ -59,12 +59,22 @@ class ServerService : Service() {
 
     override fun onBind(intent: Intent?) = null
 
-    override fun onCreate() {
-        super.onCreate()
+    private fun promoteForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("server", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "server").setContentTitle(getString(R.string.notif_running)).setSmallIcon(R.mipmap.ic_launcher).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
+    }
+
+    // Android 9–11 对已在运行的服务再次调 startForegroundService 时只走 onStartCommand，仍强制要求 5 秒内调用 startForeground
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        promoteForeground()
+        return START_STICKY
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        promoteForeground()
 
         try {
             // Ktor CIO 在后台协程里绑定端口，端口被占用时异常抛在那个线程上，会让整个进程崩溃，这里捕获不到

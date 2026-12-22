@@ -37,7 +37,7 @@
     <string name="feat_server_down">웹 서비스가 실행되지 않음</string>
     <string name="feat_ok">사용 가능</string>
     <string name="need_install">앱 설치 허용 필요</string>
-    <string name="need_a11y_confirm">접근성 켜기 필요(확인 수신)</string>
+    <string name="need_a11y_confirm">백그라운드 수신은 접근성 필요(TV에 BB Cast 화면을 열어 두면 바로 전송 가능)</string>
     <string name="need_ime_default">BB Cast를 기본 키보드로 설정 필요</string>
     <string name="need_ime_for_dpad">방향키는 기본 키보드로 설정 필요</string>
     <string name="need_a11y_back_home">뒤로, 홈은 접근성 켜기 필요</string>
@@ -108,7 +108,7 @@
     <string name="push_uninstalled">제거됨</string>
     <string name="push_no_launcher">실행 아이콘이 없음</string>
     <string name="push_no_space">TV 저장 공간 부족: %1$s 필요, %2$s 남음</string>
-    <string name="push_paused_a11y">TV의 접근성 서비스가 꺼져 있어 확인 창을 띄울 수 없어 전송이 중단됨</string>
+    <string name="push_paused_a11y">TV의 접근성 서비스가 꺼져 있고 BB Cast 화면도 열려 있지 않아 확인 창을 띄울 수 없어 전송이 중단됨(TV에서 BB Cast를 열거나 접근성을 켜세요)</string>
     <string name="push_busy">TV에서 다른 전송을 확인하는 중이니 잠시 후 다시 시도</string>
     <string name="push_waiting_tv">TV 확인 대기 중</string>
     <string name="push_prompt_one">%1$s 받으시겠어요?</string>
@@ -155,7 +155,7 @@
     <string name="pair_qr_expired">QR 코드가 만료됨, TV의 QR 코드를 다시 스캔하세요</string>
     <string name="pair_refused_recently">TV가 방금 거부했으니 잠시 후 다시 시도</string>
     <string name="pair_busy">TV가 다른 기기의 요청을 처리 중이니 잠시 후 다시 시도</string>
-    <string name="pair_no_a11y">TV의 접근성 서비스가 꺼져 있어 확인 창을 띄울 수 없음, TV의 QR 코드를 스캔해 연결하세요</string>
+    <string name="pair_no_a11y">TV의 접근성 서비스가 꺼져 있고 BB Cast 화면도 열려 있지 않아 확인 창을 띄울 수 없음. TV에서 BB Cast를 열거나 QR 코드를 스캔하세요</string>
     <string name="pair_prompt">“%1$s”의 연결을 허용할까요?</string>
     <string name="pair_allow">허용</string>
     <string name="pair_denied">승인되지 않음</string>
@@ -277,6 +277,7 @@
     <string name="g_on">켜짐</string>
     <string name="g_not_on">아직 켜지지 않음</string>
     <string name="g_open_a11y_settings">접근성 설정 열기</string>
+    <string name="g_open_sys_settings">Android 설정 열기(디버깅 켜기)</string>
     <string name="g_adb_on">ADB로 한 번에 켜기</string>
     <string name="g_adb_on_what">접근성 켜기</string>
     <string name="g_install_title">BB Cast의 앱 설치 허용</string>

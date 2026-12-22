@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import org.json.JSONArray
@@ -91,7 +92,12 @@ object Pushes {
     @Volatile private var sessionConfirmBroken = false
     @Volatile internal var bridge: InstallBridgeActivity? = null
 
-    private fun apkFile(id: String) = File(dir, "$id.apk")
+    // 电视管家或系统清理可能在运行期删掉空的 cache/push 子目录；不存在的路径调 File.usableSpace 会返回 0 导致误报“剩余 0 KB”
+    private fun ensureDir(): File = dir.apply { mkdirs() }
+
+    private fun freeBytes(): Long = StatFs((if (ensureDir().exists()) dir else app.filesDir).path).availableBytes
+
+    private fun apkFile(id: String) = File(ensureDir(), "$id.apk")
 
     @Synchronized
     internal fun displayName(fileName: String): String =
@@ -175,13 +181,12 @@ object Pushes {
     suspend fun request(files: List<Pair<String, Long>>, device: Auth.Device): Request {
         val total = files.sumOf { it.second }
         // 先写到缓存，再复制进安装会话，最多同时占两份空间
-        val free = dir.usableSpace
+        val free = freeBytes()
         if (free < total * 2) return Request.Refused(Msg(R.string.push_no_space, Ui.mb(total * 2), Ui.mb(free)))
-        val a11y: BbAccessibilityService
         val batch: List<Push>
         synchronized(this) {
-            // 推送前要在电视上确认，弹不出确认就不接收
-            a11y = BbAccessibilityService.instance ?: return Request.Refused(Msg(R.string.push_paused_a11y))
+            // 推送前要在电视上确认（优先无障碍全局弹窗，未开启时回退 BB Cast 前台界面弹窗），都弹不出就不接收
+            if (!BbAccessibilityService.canPrompt()) return Request.Refused(Msg(R.string.push_paused_a11y))
             if (confirming) return Request.Refused(Msg(R.string.push_busy))
             confirming = true
             val now = System.currentTimeMillis()
@@ -193,7 +198,7 @@ object Pushes {
         try {
             val ctx = Lang.ctx(app, Lang.app(app))
             val title = if (files.size == 1) ctx.getString(R.string.push_prompt_one, files[0].first) else ctx.getString(R.string.push_prompt_many, files.size)
-            accepted = a11y.prompt(R.drawable.ic_pkg, Ui.INDIGO, title, ctx.getString(R.string.push_prompt_sub, Ui.mb(total), device.name),
+            accepted = BbAccessibilityService.showPrompt(R.drawable.ic_pkg, Ui.INDIGO, title, ctx.getString(R.string.push_prompt_sub, Ui.mb(total), device.name),
                 ctx.getString(R.string.push_prompt_accept))
         } finally {
             synchronized(this) {

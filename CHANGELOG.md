@@ -10,6 +10,17 @@
 
 ### [Unreleased]
 
+### [1.1.5] - 2026-12-22
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 无障碍服务不可用时（如部分国行三星新款 Tizen 电视的安卓兼容容器），只要电视当前停在 BB Cast 界面上，自动回退在前台界面内弹出接收 APK 与新设备授权确认框，使推送安装与手动地址连接无需无障碍也可正常使用；同时自动探测隐藏的系统无障碍组件并在无障碍引导页提供“打开安卓系统设置（开启调试）”入口（#5）。
+
+#### 修复
+- 修复电视自带清理功能在后台清空应用缓存并删除空的 `cache/push` 子目录后，`File.usableSpace` 返回 `0` 导致推送误报“电视存储空间不足：剩余 0 KB”的问题（#4）。
+- 修复在 Android 9–11 电视上开机自启网页服务后打开主界面时，因已运行的 `ServerService` 未在 `onStartCommand` 中再次调用 `startForeground()` 导致 5 秒后触发 `RemoteServiceException` 崩溃的问题（#4）。
+
 ### [1.1.4] - 2026-12-20
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -74,6 +85,17 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.5] - 2026-12-22
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- When the Accessibility service is unavailable (such as inside the Android compatibility container on certain China-region Samsung Tizen TVs), APK receive prompts and manual device authorization dialogs now fall back to displaying inside BB Cast's foreground screen when BB Cast is open on the TV; BB Cast also probes hidden exported system Accessibility activities and provides a shortcut to open Android system settings to enable debugging (#5).
+
+#### Fixed
+- Fixed a false "Not enough storage on TV: 0 KB free" error caused by `File.usableSpace` returning `0` after a TV's built-in cache cleaner deleted the empty `cache/push` subdirectory in the background (#4).
+- Fixed a `RemoteServiceException` crash on Android 9–11 TVs 5 seconds after opening the home screen when `ServerService` was already running from boot, by calling `startForeground()` in `onStartCommand` as well (#4).
+
 ### [1.1.4] - 2026-12-20
 
 License unchanged (PolyForm Noncommercial 1.0.0).
@@ -128,7 +150,8 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.4...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.5...HEAD
+[1.1.5]: https://github.com/imbbbbb/bb-cast/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/imbbbbb/bb-cast/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/imbbbbb/bb-cast/compare/v1.1.1...v1.1.2

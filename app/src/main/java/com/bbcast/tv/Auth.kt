@@ -72,18 +72,17 @@ object Auth {
     /** 手动输入地址：在电视上弹窗，最多等 60 秒；请求方中途断开连接时弹窗自动关闭并释放锁 */
     suspend fun requestApproval(name: String, ip: String): Approval {
         Privacy.note(name)
-        val a11y: BbAccessibilityService
         synchronized(this) {
             val refused = refusedAt[ip]
             if (refused != null && System.currentTimeMillis() - refused < 60_000) return Approval.Refused(Msg(R.string.pair_refused_recently))
             if (confirming) return Approval.Refused(Msg(R.string.pair_busy))
-            a11y = BbAccessibilityService.instance ?: return Approval.Refused(Msg(R.string.pair_no_a11y))
+            if (!BbAccessibilityService.canPrompt()) return Approval.Refused(Msg(R.string.pair_no_a11y))
             confirming = true
         }
         val allowed = try {
             val ctx = Lang.ctx(App.ctx, Lang.app(App.ctx))
             val icon = if (name.startsWith("Mac") || name.startsWith("Windows")) R.drawable.ic_mac else R.drawable.ic_phone
-            a11y.prompt(icon, Ui.DARK, ctx.getString(R.string.pair_prompt, name), ip, ctx.getString(R.string.pair_allow))
+            BbAccessibilityService.showPrompt(icon, Ui.DARK, ctx.getString(R.string.pair_prompt, name), ip, ctx.getString(R.string.pair_allow))
         } finally {
             synchronized(this) { confirming = false }
         } ?: return Approval.Refused(Msg(R.string.pair_no_a11y))

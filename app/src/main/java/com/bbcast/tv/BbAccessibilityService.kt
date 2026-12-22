@@ -124,131 +124,6 @@ class BbAccessibilityService : AccessibilityService() {
         return "${n.className?.toString()?.substringAfterLast('.')}「$label」@${n.packageName}"
     }
 
-    /**
-     * 确认弹窗（新设备授权 / 接收 APK）：盖在任何应用之上，默认焦点在第一个按钮，
-     * 60 秒无人操作或按返回算拒绝（false）；无障碍中途断开返回 null；请求取消时自动移除弹窗。
-     */
-    suspend fun prompt(icon: Int, iconColors: IntArray, title: String, detail: String, yes: String): Boolean? =
-        suspendCancellableCoroutine { cont ->
-            val handler = android.os.Handler(mainLooper)
-            handler.post {
-                if (!cont.isActive) return@post
-                val wm = getSystemService(WindowManager::class.java)
-                val lctx = Lang.ctx(this, Lang.app(this))
-                val ctx = Ui.fit(lctx)
-                val dp = { v: Float -> Ui.dp(ctx, v) }
-                val root = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0x8C000000.toInt()) }
-                val modal = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = dp(23f).toFloat()
-                        // 设计稿是 92% 不透明 + 背景模糊；浮层做不了模糊，用不透明底，否则背后的文字会透出来（97% 时截图仍可见）
-                        setColor(0xFF2C2C30.toInt())
-                    }
-                    setPadding(dp(25f), dp(29f), dp(25f), dp(23f))
-                }
-                val countdown = TextView(ctx).apply {
-                    textSize = 10f
-                    setTextColor(0xFF8E8E93.toInt())
-                    gravity = Gravity.CENTER
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setStroke(dp(2f), 0xFF8E8E93.toInt())
-                    }
-                }
-                val frame = android.widget.FrameLayout(ctx)
-                frame.addView(modal)
-                frame.addView(countdown, android.widget.FrameLayout.LayoutParams(dp(29f), dp(29f), Gravity.TOP or Gravity.END).apply {
-                    setMargins(0, dp(15f), dp(15f), 0)
-                })
-                root.addView(frame, android.widget.FrameLayout.LayoutParams(dp(384f), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-
-                modal.addView(ImageView(ctx).apply {
-                    setImageResource(icon)
-                    background = Ui.square(context, iconColors, 19f)
-                    setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
-                }, LinearLayout.LayoutParams(dp(77f), dp(77f)))
-                modal.addView(TextView(ctx).apply {
-                    text = title
-                    textSize = 19f
-                    setTextColor(0xFFF5F5F7.toInt())
-                    setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    gravity = Gravity.CENTER
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14f) })
-                modal.addView(TextView(ctx).apply {
-                    text = detail
-                    textSize = 11f
-                    setTextColor(0xFF8E8E93.toInt())
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
-
-                var done = false
-                var attached = false
-                val finish = { allowed: Boolean? ->
-                    if (!done) {
-                        done = true
-                        activePromptDismiss = null
-                        handler.removeCallbacksAndMessages(null)
-                        if (attached) try { wm.removeView(root) } catch (_: Exception) {}
-                        if (cont.isActive) cont.resume(allowed)
-                    }
-                }
-                val buttons = listOf(yes to true, lctx.getString(R.string.btn_reject) to false).map { (label, allowed) ->
-                    TextView(ctx, null, 0, R.style.Btn).apply {
-                        text = label
-                        gravity = Gravity.CENTER
-                        setPadding(dp(19f), dp(11f), dp(19f), dp(11f))
-                        setOnClickListener { finish(allowed) }
-                    }.also {
-                        modal.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                            topMargin = dp(if (allowed) 18f else 8f)
-                        })
-                    }
-                }
-                Ui.scaleOnFocus(*buttons.toTypedArray())
-                // 焦点始终在两个按钮之一上，返回键算拒绝
-                buttons.forEach { b ->
-                    b.setOnKeyListener { _, keyCode, event ->
-                        if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) finish(false)
-                        keyCode == KeyEvent.KEYCODE_BACK
-                    }
-                }
-
-                try {
-                    wm.addView(root, WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                        0,
-                        PixelFormat.TRANSLUCENT,
-                    ))
-                    attached = true
-                    activePromptDismiss = { finish(null) }
-                } catch (e: Exception) {
-                    done = true
-                    if (cont.isActive) cont.resume(null)
-                    return@post
-                }
-                cont.invokeOnCancellation { handler.post { finish(null) } }
-                // 刚用过虚拟鼠标或触屏设备处于触摸模式时，普通 requestFocus 会失败且吞掉第一下方向键；确保首按钮始终获得焦点并保留单击触发
-                buttons[0].isFocusableInTouchMode = true
-                buttons[0].setOnTouchListener { v, ev ->
-                    if (ev.action == android.view.MotionEvent.ACTION_UP && !v.isFocused) { v.performClick(); true } else false
-                }
-                buttons[0].requestFocus()
-                var left = 60
-                val tick = object : Runnable {
-                    override fun run() {
-                        if (left == 0) return finish(false)
-                        countdown.text = left.toString()
-                        left--
-                        handler.postDelayed(this, 1000)
-                    }
-                }
-                tick.run()
-            }
-        }
-
     /** 截屏：Android 11+，图像拷贝与 JPEG 压缩放在后台线程并及时回收缓冲，返回 JPEG */
     suspend fun screenshot(): ByteArray {
         if (Build.VERSION.SDK_INT < 30) throw IllegalStateException("截屏需要 Android 11+")
@@ -555,5 +430,155 @@ class BbAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile var instance: BbAccessibilityService? = null
+        @Volatile private var activeActivityPromptDismiss: (() -> Unit)? = null
+
+        fun canPrompt(): Boolean = instance != null || App.topActivity != null
+
+        fun dismissActivityPrompt() {
+            activeActivityPromptDismiss?.invoke()
+            activeActivityPromptDismiss = null
+        }
+
+        /**
+         * 确认弹窗（新设备授权 / 接收 APK）：优先用无障碍浮层盖在任意应用之上；
+         * 无障碍不可用（如部分三星容器系统）且 BB Cast 自身界面处在前台时，回退在当前前台 Activity 内弹窗。
+         * 默认焦点在第一个按钮，60 秒无人操作或按返回算拒绝（false）；载体断开/离开前台返回 null。
+         */
+        suspend fun showPrompt(icon: Int, iconColors: IntArray, title: String, detail: String, yes: String): Boolean? =
+            suspendCancellableCoroutine { cont ->
+                val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                handler.post {
+                    if (!cont.isActive) return@post
+                    val a11y = instance
+                    val act = if (a11y == null) App.topActivity?.takeIf { !it.isFinishing && !it.isDestroyed } else null
+                    val host = a11y ?: act ?: run {
+                        cont.resume(null)
+                        return@post
+                    }
+                    val wm = a11y?.getSystemService(WindowManager::class.java)
+                    val lctx = Lang.ctx(host, Lang.app(host))
+                    val ctx = Ui.fit(lctx)
+                    val dp = { v: Float -> Ui.dp(ctx, v) }
+                    val root = android.widget.FrameLayout(ctx).apply { setBackgroundColor(0x8C000000.toInt()) }
+                    val modal = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = dp(23f).toFloat()
+                            setColor(0xFF2C2C30.toInt())
+                        }
+                        setPadding(dp(25f), dp(29f), dp(25f), dp(23f))
+                    }
+                    val countdown = TextView(ctx).apply {
+                        textSize = 10f
+                        setTextColor(0xFF8E8E93.toInt())
+                        gravity = Gravity.CENTER
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setStroke(dp(2f), 0xFF8E8E93.toInt())
+                        }
+                    }
+                    val frame = android.widget.FrameLayout(ctx)
+                    frame.addView(modal)
+                    frame.addView(countdown, android.widget.FrameLayout.LayoutParams(dp(29f), dp(29f), Gravity.TOP or Gravity.END).apply {
+                        setMargins(0, dp(15f), dp(15f), 0)
+                    })
+                    root.addView(frame, android.widget.FrameLayout.LayoutParams(dp(384f), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+
+                    modal.addView(ImageView(ctx).apply {
+                        setImageResource(icon)
+                        background = Ui.square(context, iconColors, 19f)
+                        setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
+                    }, LinearLayout.LayoutParams(dp(77f), dp(77f)))
+                    modal.addView(TextView(ctx).apply {
+                        text = title
+                        textSize = 19f
+                        setTextColor(0xFFF5F5F7.toInt())
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14f) })
+                    modal.addView(TextView(ctx).apply {
+                        text = detail
+                        textSize = 11f
+                        setTextColor(0xFF8E8E93.toInt())
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8f) })
+
+                    var done = false
+                    var attached = false
+                    var dialog: android.app.Dialog? = null
+                    val finish = { allowed: Boolean? ->
+                        if (!done) {
+                            done = true
+                            a11y?.activePromptDismiss = null
+                            activeActivityPromptDismiss = null
+                            handler.removeCallbacksAndMessages(null)
+                            if (attached && wm != null) try { wm.removeView(root) } catch (_: Exception) {}
+                            dialog?.let { try { it.dismiss() } catch (_: Exception) {} }
+                            if (cont.isActive) cont.resume(allowed)
+                        }
+                    }
+                    val buttons = listOf(yes to true, lctx.getString(R.string.btn_reject) to false).map { (label, allowed) ->
+                        TextView(ctx, null, 0, R.style.Btn).apply {
+                            text = label
+                            gravity = Gravity.CENTER
+                            setPadding(dp(19f), dp(11f), dp(19f), dp(11f))
+                            setOnClickListener { finish(allowed) }
+                        }.also {
+                            modal.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                                topMargin = dp(if (allowed) 18f else 8f)
+                            })
+                        }
+                    }
+                    Ui.scaleOnFocus(*buttons.toTypedArray())
+                    buttons.forEach { b ->
+                        b.setOnKeyListener { _, keyCode, event ->
+                            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) finish(false)
+                            keyCode == KeyEvent.KEYCODE_BACK
+                        }
+                    }
+
+                    try {
+                        if (wm != null) {
+                            wm.addView(root, WindowManager.LayoutParams(
+                                WindowManager.LayoutParams.MATCH_PARENT,
+                                WindowManager.LayoutParams.MATCH_PARENT,
+                                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                                0,
+                                PixelFormat.TRANSLUCENT,
+                            ))
+                            attached = true
+                            a11y.activePromptDismiss = { finish(null) }
+                        } else if (act != null) {
+                            dialog = android.app.Dialog(act, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen).apply {
+                                setContentView(root)
+                                setOnCancelListener { finish(false) }
+                                window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                                show()
+                            }
+                            activeActivityPromptDismiss = { finish(null) }
+                        }
+                    } catch (_: Exception) {
+                        done = true
+                        if (cont.isActive) cont.resume(null)
+                        return@post
+                    }
+                    cont.invokeOnCancellation { handler.post { finish(null) } }
+                    buttons[0].isFocusableInTouchMode = true
+                    buttons[0].setOnTouchListener { v, ev ->
+                        if (ev.action == android.view.MotionEvent.ACTION_UP && !v.isFocused) { v.performClick(); true } else false
+                    }
+                    buttons[0].requestFocus()
+                    var left = 60
+                    val tick = object : Runnable {
+                        override fun run() {
+                            if (left == 0) return finish(false)
+                            countdown.text = left.toString()
+                            left--
+                            handler.postDelayed(this, 1000)
+                        }
+                    }
+                    tick.run()
+                }
+            }
     }
 }

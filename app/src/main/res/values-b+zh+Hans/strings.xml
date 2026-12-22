@@ -37,7 +37,7 @@
     <string name="feat_server_down">网页服务未运行</string>
     <string name="feat_ok">可用</string>
     <string name="need_install">需允许安装应用</string>
-    <string name="need_a11y_confirm">需开启无障碍（接收确认）</string>
+    <string name="need_a11y_confirm">后台接收需无障碍（打开 BB Cast 界面可直接推送）</string>
     <string name="need_ime_default">需设 BB Cast 为默认输入法</string>
     <string name="need_ime_for_dpad">方向键需设为默认输入法</string>
     <string name="need_a11y_back_home">返回、主页需开启无障碍</string>
@@ -108,7 +108,7 @@
     <string name="push_uninstalled">已卸载</string>
     <string name="push_no_launcher">没有桌面入口</string>
     <string name="push_no_space">电视存储空间不足：需要 %1$s，剩余 %2$s</string>
-    <string name="push_paused_a11y">电视端无障碍服务未开启，无法弹出确认，推送已暂停</string>
+    <string name="push_paused_a11y">电视端无障碍服务未开启且 BB Cast 不在前台，无法弹出确认，推送已暂停（请先在电视上打开 BB Cast 界面或开启无障碍）</string>
     <string name="push_busy">电视上正在确认另一批推送，请稍后再试</string>
     <string name="push_waiting_tv">等待电视确认</string>
     <string name="push_prompt_one">接收 %1$s？</string>
@@ -155,7 +155,7 @@
     <string name="pair_qr_expired">二维码已失效，请重新扫电视上的二维码</string>
     <string name="pair_refused_recently">电视刚拒绝过，请稍后再试</string>
     <string name="pair_busy">电视正在处理另一台设备的请求，请稍后再试</string>
-    <string name="pair_no_a11y">电视端无障碍服务未开启，无法弹出确认，请扫电视上的二维码连接</string>
+    <string name="pair_no_a11y">电视端无障碍服务未开启且 BB Cast 不在前台，无法弹出确认；请先在电视上打开 BB Cast 界面或扫码连接</string>
     <string name="pair_prompt">允许“%1$s”连接？</string>
     <string name="pair_allow">允许</string>
     <string name="pair_denied">未获授权</string>
@@ -277,6 +277,7 @@
     <string name="g_on">已开启</string>
     <string name="g_not_on">还没开启</string>
     <string name="g_open_a11y_settings">打开无障碍设置</string>
+    <string name="g_open_sys_settings">打开安卓系统设置（开启调试）</string>
     <string name="g_adb_on">用 ADB 一键开启</string>
     <string name="g_adb_on_what">开启无障碍</string>
     <string name="g_install_title">允许 BB Cast 安装应用</string>
