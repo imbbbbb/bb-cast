@@ -2,7 +2,7 @@
 // 先 adb forward tcp:16688 tcp:6688，电视停在 BB Cast 主界面，无障碍已开启；先用 tools/make-test-apks.sh /tmp/bb-apks 生成测试 APK。
 // 用法：node tools/push-test.mjs <BB Cast 的 APK（测自我升级）>
 import { execSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 // BROWSER=webkit 用 Safari 内核跑，默认 chromium
 const pw = await import('playwright');
@@ -168,6 +168,28 @@ sh('adb shell am start --activity-clear-top -n com.bbcast.tv/.MainActivity');
 await until(async () => (await p.textContent('.ptop .conn')) === '已连接', 20000, '重连');
 await sleep(1500);
 ok((await p.$$('.row')).length === count, `强行停止再打开后记录还在（${count} 条），网页自动重连`);
+
+// 8b. 架构不兼容拦截：前端秒级解析 ZIP 中央目录直接拦截（不发请求、不弹电视确认），电视端收包后亦有兜底校验
+let pushRequests = 0;
+const countReq = req => { if (req.url().includes('/api/push')) pushRequests++; };
+p.on('request', countReq);
+await p.setInputFiles('#file', [`${APKS}/only-32bit.apk`, `${APKS}/only-x86.apk`]);
+ok(await rowIs('only-32bit.apk', /仅支持 32 位|架构不兼容/), `前端直接拦截不兼容位数包：${(await row('only-32bit.apk'))?.small}`);
+ok(await rowIs('only-x86.apk', /架构不兼容.*x86_64/), `前端直接拦截 x86 包：${(await row('only-x86.apk'))?.small}`);
+ok(pushRequests === 0, '前端秒级拦截不兼容 APK 时零网络上传、不打扰电视');
+p.off('request', countReq);
+
+const x86Bytes = readFileSync(`${APKS}/only-x86.apk`);
+const ask = fetch(`${BASE}/api/push`, {
+  method: 'POST',
+  headers: { 'X-BB-Token': token, 'X-BB-Lang': 'zh-CN' },
+  body: JSON.stringify({ files: [{ name: 'backend-x86.apk', size: x86Bytes.length }] }),
+});
+await sleep(1000);
+key('DPAD_CENTER');
+const { ids: [x86Id] } = await (await ask).json();
+await fetch(`${BASE}/api/push/${x86Id}`, { method: 'POST', headers: { 'X-BB-Token': token }, body: x86Bytes });
+ok(await rowIs('backend-x86.apk', /架构不兼容（仅支持 x86_64）/), `绕过前端直传时电视端兜底拦截：${(await row('backend-x86.apk'))?.small}`);
 
 // 9. 无障碍关闭时：BB Cast 在前台仍可回退界面内弹窗确认；退到后台后不接收并提示暂停（2.8a）
 sh('adb shell settings put secure enabled_accessibility_services null');

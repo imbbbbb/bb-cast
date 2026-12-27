@@ -350,4 +350,16 @@
     <string name="touch_drag_needs_adb">길게 눌러 드래그하려면 \"향상 · ADB 디버깅\"이 필요합니다</string>
     <string name="chk_a11y_crashed">연결 끊김 · 설정에서 껐다가 다시 켜세요</string>
     <string name="pill_a11y_crashed">접근성 서비스 연결 끊김: 접근성 설정에서 껐다가 다시 켜세요</string>
+    <string name="arch_64">64비트</string>
+    <string name="arch_32">32비트</string>
+    <string name="chk_arch">앱 아키텍처</string>
+    <string name="chk_arch_32_only">32비트 전용 · armeabi-v7a</string>
+    <string name="chk_arch_64_32">64 / 32비트 · arm64-v8a</string>
+    <string name="chk_arch_64_only">64비트 전용 · arm64-v8a</string>
+    <string name="about_arch_32_only">32비트 OS · 32비트 앱만 지원(armeabi-v7a)</string>
+    <string name="about_arch_64_32">64비트 OS · 64비트 및 32비트 앱 지원(arm64-v8a)</string>
+    <string name="about_arch_64_only">64비트 전용 OS · 64비트 앱만 지원(arm64-v8a)</string>
+    <string name="push_abi_64_on_32">64비트 전용 앱이라 이 32비트 TV에 설치할 수 없음</string>
+    <string name="push_abi_32_on_64">32비트 전용 앱이라 이 64비트 전용 TV에 설치할 수 없음</string>
+    <string name="push_abi_mismatch">아키텍처 호환 안 됨(%1$s 전용)</string>
 </resources>

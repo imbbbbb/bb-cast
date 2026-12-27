@@ -350,4 +350,16 @@
     <string name="touch_drag_needs_adb">按住拖曳需開啟「增強 · ADB 偵錯」</string>
     <string name="chk_a11y_crashed">異常中斷 · 請在設定中先關閉再重新開啟</string>
     <string name="pill_a11y_crashed">無障礙服務異常中斷：請在系統無障礙設定中將其關閉再重新開啟</string>
+    <string name="arch_64">64 位元</string>
+    <string name="arch_32">32 位元</string>
+    <string name="chk_arch">應用架構</string>
+    <string name="chk_arch_32_only">僅 32 位元 · armeabi-v7a</string>
+    <string name="chk_arch_64_32">64 / 32 位元 · arm64-v8a</string>
+    <string name="chk_arch_64_only">僅 64 位元 · arm64-v8a</string>
+    <string name="about_arch_32_only">32 位元系統 · 僅支援 32 位元應用（armeabi-v7a）</string>
+    <string name="about_arch_64_32">64 位元系統 · 支援 64 位元與 32 位元應用（arm64-v8a）</string>
+    <string name="about_arch_64_only">純 64 位元系統 · 僅支援 64 位元應用（arm64-v8a）</string>
+    <string name="push_abi_64_on_32">僅支援 64 位元，這台 32 位元電視無法安裝</string>
+    <string name="push_abi_32_on_64">僅支援 32 位元，這台純 64 位元電視無法安裝</string>
+    <string name="push_abi_mismatch">架構不相容（僅支援 %1$s）</string>
 </resources>

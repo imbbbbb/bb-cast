@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +30,7 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import java.util.zip.ZipFile
 
 /**
  * 推送 APK：网页先为一批文件请求确认 → 电视弹窗“接收并安装” → 网页逐个上传，边收边写到缓存文件 →
@@ -102,6 +104,39 @@ object Pushes {
     @Synchronized
     internal fun displayName(fileName: String): String =
         list.firstOrNull { "${it.id}.apk" == fileName }?.name ?: fileName
+
+    private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "armeabi", "x86_64", "x86", "mips64", "mips", "riscv64")
+
+    /** 提取安装包 lib/<架构>/<库>.so 中声明的原生架构列表；无原生库的通用包返回空列表 */
+    internal fun apkAbis(entries: Sequence<String>): List<String> {
+        val found = HashSet<String>()
+        for (name in entries) {
+            if (!name.startsWith("lib/") || !name.endsWith(".so")) continue
+            val slash = name.indexOf('/', 4)
+            if (slash <= 4 || name.indexOf('/', slash + 1) >= 0) continue
+            val abi = name.substring(4, slash)
+            if (abi in KNOWN_ABIS) found.add(abi)
+        }
+        return KNOWN_ABIS.filter { it in found }
+    }
+
+    private fun apkAbis(f: File): List<String> = try {
+        ZipFile(f).use { zip -> apkAbis(zip.entries().asSequence().map { it.name }) }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** 与 Android NativeLibraryHelper 同构：无原生库一律放行；有原生库但与本机 SUPPORTED_ABIS 无交集时返回明确的位数/架构错误 */
+    internal fun checkAbi(apkAbis: List<String>, tvAbis: List<String>): Msg? {
+        if (apkAbis.isEmpty() || apkAbis.any { it in tvAbis }) return null
+        val tvKind = Checks.archKind(tvAbis)
+        val apkKind = Checks.archKind(apkAbis)
+        return when {
+            tvKind == Checks.ArchKind.ARM_32_ONLY && apkKind == Checks.ArchKind.ARM_64_ONLY -> Msg(R.string.push_abi_64_on_32)
+            tvKind == Checks.ArchKind.ARM_64_ONLY && apkKind == Checks.ArchKind.ARM_32_ONLY -> Msg(R.string.push_abi_32_on_64)
+            else -> Msg(R.string.push_abi_mismatch, apkAbis.joinToString(" / "))
+        }
+    }
 
     @Synchronized
     fun init(ctx: Context) {
@@ -250,6 +285,10 @@ object Pushes {
         val info = app.packageManager.getPackageArchiveInfo(f.path, 0) ?: run {
             f.delete()
             return finish(p, Msg(R.string.push_not_apk))
+        }
+        checkAbi(apkAbis(f), Build.SUPPORTED_ABIS.asList())?.let { mismatch ->
+            f.delete()
+            return finish(p, mismatch)
         }
         synchronized(this) {
             // 上传最后关头网页可能刚点了取消
@@ -506,6 +545,11 @@ object Pushes {
             status == PackageInstaller.STATUS_FAILURE_ABORTED -> Msg(R.string.push_cancelled_install)
             status == PackageInstaller.STATUS_FAILURE_BLOCKED -> Msg(R.string.push_blocked)
             status == PackageInstaller.STATUS_FAILURE_CONFLICT -> Msg(R.string.push_conflict)
+            "NO_MATCHING_ABIS" in m -> when (Checks.archKind(Build.SUPPORTED_ABIS.asList())) {
+                Checks.ArchKind.ARM_32_ONLY -> Msg(R.string.push_abi_64_on_32)
+                Checks.ArchKind.ARM_64_ONLY -> Msg(R.string.push_abi_32_on_64)
+                else -> Msg(R.string.push_incompatible)
+            }
             status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> Msg(R.string.push_incompatible)
             status == PackageInstaller.STATUS_FAILURE_INVALID -> Msg(R.string.push_invalid)
             else -> Msg(R.string.push_install_failed, "$message")

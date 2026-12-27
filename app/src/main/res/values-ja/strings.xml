@@ -350,4 +350,16 @@
     <string name="touch_drag_needs_adb">長押しドラッグには「拡張 · ADB デバッグ」が必要です</string>
     <string name="chk_a11y_crashed">切断 · 設定で一度オフにして再度オンにしてください</string>
     <string name="pill_a11y_crashed">ユーザー補助サービスが切断されました：設定で一度オフにしてから再度オンにしてください</string>
+    <string name="arch_64">64 ビット</string>
+    <string name="arch_32">32 ビット</string>
+    <string name="chk_arch">対応 ABI</string>
+    <string name="chk_arch_32_only">32 ビットのみ · armeabi-v7a</string>
+    <string name="chk_arch_64_32">64 / 32 ビット · arm64-v8a</string>
+    <string name="chk_arch_64_only">64 ビットのみ · arm64-v8a</string>
+    <string name="about_arch_32_only">32 ビット OS · 32 ビットアプリのみ対応（armeabi-v7a）</string>
+    <string name="about_arch_64_32">64 ビット OS · 64 / 32 ビットアプリ両対応（arm64-v8a）</string>
+    <string name="about_arch_64_only">64 ビット専用 OS · 64 ビットアプリのみ対応（arm64-v8a）</string>
+    <string name="push_abi_64_on_32">64 ビット専用のため、この 32 ビットテレビにはインストールできません</string>
+    <string name="push_abi_32_on_64">32 ビット専用のため、この 64 ビット専用テレビにはインストールできません</string>
+    <string name="push_abi_mismatch">非対応アーキテクチャ（%1$s のみ）</string>
 </resources>

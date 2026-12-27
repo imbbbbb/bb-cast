@@ -34,7 +34,7 @@ class CheckActivity : Activity() {
         summary = findViewById(R.id.summary)
         features = findViewById(R.id.features)
         cards = findViewById(R.id.cards)
-        findViewById<TextView>(R.id.device).text = "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+        findViewById<TextView>(R.id.device).text = "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${Checks.archBitLabel(this)}"
         findViewById<TextView>(R.id.version).text = packageManager.getPackageInfo(packageName, 0).versionName
 
         val recheck = findViewById<View>(R.id.recheck)
@@ -171,6 +171,7 @@ class CheckActivity : Activity() {
             Checks.State.BAD -> R.drawable.ic_xc to 0xFFFF453A.toInt()
             // 不计入可用数的行用灰色图标，与状态图标保持对齐
             Checks.State.INFO -> when (item.name) {
+                getString(R.string.chk_arch) -> R.drawable.ic_pkg
                 getString(R.string.chk_mem) -> R.drawable.ic_memory
                 getString(R.string.chk_cpu) -> R.drawable.ic_gauge
                 getString(R.string.chk_clients) -> R.drawable.ic_phone

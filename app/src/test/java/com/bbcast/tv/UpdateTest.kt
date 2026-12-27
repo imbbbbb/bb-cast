@@ -79,4 +79,38 @@ class UpdateTest {
         assertEquals("https://b.example.com/files/bb-cast-1.1.0.apk", fallback.url)
         assertEquals(emptyList<String>(), fallback.fallbackSources)
     }
+
+    @Test
+    fun extractsApkAbisAndChecksTvCompatibility() {
+        // 无原生库、非 .so 文件、非官方 ABI 子目录与嵌套子目录均不计入，避免误杀通用包
+        assertEquals(
+            emptyList<String>(),
+            Pushes.apkAbis(sequenceOf("AndroidManifest.xml", "classes.dex", "lib/arm64-v8a/README.txt", "lib/custom/libfoo.so", "lib/arm64-v8a/sub/libfoo.so")),
+        )
+        assertEquals(
+            listOf("arm64-v8a", "armeabi-v7a"),
+            Pushes.apkAbis(sequenceOf("lib/armeabi-v7a/liba.so", "lib/arm64-v8a/liba.so", "lib/arm64-v8a/libb.so")),
+        )
+
+        val tv32 = listOf("armeabi-v7a", "armeabi")
+        val tv64And32 = listOf("arm64-v8a", "armeabi-v7a", "armeabi")
+        val tv64Only = listOf("arm64-v8a")
+
+        assertEquals(Checks.ArchKind.ARM_32_ONLY, Checks.archKind(tv32))
+        assertEquals(Checks.ArchKind.ARM_64_32, Checks.archKind(tv64And32))
+        assertEquals(Checks.ArchKind.ARM_64_ONLY, Checks.archKind(tv64Only))
+        assertEquals(Checks.ArchKind.OTHER, Checks.archKind(listOf("x86_64", "x86")))
+
+        // 通用纯 Java 包与双架构包在所有电视上放行
+        assertNull(Pushes.checkAbi(emptyList(), tv32))
+        assertNull(Pushes.checkAbi(listOf("arm64-v8a", "armeabi-v7a"), tv32))
+        assertNull(Pushes.checkAbi(listOf("arm64-v8a", "armeabi-v7a"), tv64Only))
+        assertNull(Pushes.checkAbi(listOf("armeabi-v7a"), tv64And32))
+        assertNull(Pushes.checkAbi(listOf("arm64-v8a"), tv64And32))
+
+        // 32 位电视推纯 64 位包、纯 64 位电视推纯 32 位包、ARM 电视推 x86 包均精准拦截
+        assertEquals(Msg(R.string.push_abi_64_on_32), Pushes.checkAbi(listOf("arm64-v8a"), tv32))
+        assertEquals(Msg(R.string.push_abi_32_on_64), Pushes.checkAbi(listOf("armeabi-v7a"), tv64Only))
+        assertEquals(Msg(R.string.push_abi_mismatch, "x86_64"), Pushes.checkAbi(listOf("x86_64"), tv64And32))
+    }
 }

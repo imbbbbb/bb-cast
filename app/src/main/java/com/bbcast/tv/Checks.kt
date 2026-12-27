@@ -27,6 +27,37 @@ import org.json.JSONObject
  */
 object Checks {
     enum class State { OK, WARN, BAD, INFO }
+    enum class ArchKind { ARM_32_ONLY, ARM_64_32, ARM_64_ONLY, OTHER }
+
+    internal fun archKind(abis: List<String>): ArchKind {
+        val has64 = "arm64-v8a" in abis
+        val has32 = "armeabi-v7a" in abis || "armeabi" in abis
+        return when {
+            !has64 && has32 -> ArchKind.ARM_32_ONLY
+            has64 && has32 -> ArchKind.ARM_64_32
+            has64 -> ArchKind.ARM_64_ONLY
+            else -> ArchKind.OTHER
+        }
+    }
+
+    internal fun archBitLabel(ctx: Context, abis: List<String> = Build.SUPPORTED_ABIS.asList()): String {
+        val is64 = abis.any { it == "arm64-v8a" || it == "x86_64" || it == "mips64" || it == "riscv64" }
+        return ctx.getString(if (is64) R.string.arch_64 else R.string.arch_32)
+    }
+
+    internal fun archNote(ctx: Context, abis: List<String> = Build.SUPPORTED_ABIS.asList()): String = when (archKind(abis)) {
+        ArchKind.ARM_32_ONLY -> ctx.getString(R.string.chk_arch_32_only)
+        ArchKind.ARM_64_32 -> ctx.getString(R.string.chk_arch_64_32)
+        ArchKind.ARM_64_ONLY -> ctx.getString(R.string.chk_arch_64_only)
+        ArchKind.OTHER -> abis.joinToString(" · ")
+    }
+
+    internal fun aboutArchLabel(ctx: Context, abis: List<String> = Build.SUPPORTED_ABIS.asList()): String = when (archKind(abis)) {
+        ArchKind.ARM_32_ONLY -> ctx.getString(R.string.about_arch_32_only)
+        ArchKind.ARM_64_32 -> ctx.getString(R.string.about_arch_64_32)
+        ArchKind.ARM_64_ONLY -> ctx.getString(R.string.about_arch_64_only)
+        ArchKind.OTHER -> abis.joinToString(" / ")
+    }
 
     data class Item(val name: String, val state: State, val note: String = "", val fix: Intent? = null)
 
@@ -166,6 +197,7 @@ object Checks {
         val others = listOfNotNull(
             if (Build.VERSION.SDK_INT < 30) Item(s(R.string.chk_shot), State.BAD, s(R.string.chk_needs_a11)) else needsAccessibility(R.string.chk_shot),
             needsAccessibility(R.string.chk_bg_confirm),
+            Item(s(R.string.chk_arch), State.INFO, archNote(ctx)),
             if (crashRecent) Item(s(R.string.chk_last_crash), State.INFO,
                 ctx.getString(R.string.chk_crash_note, crash.lineSequence().first().substringBefore(" 线程"))) else null,
         )

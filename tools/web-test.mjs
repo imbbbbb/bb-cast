@@ -79,10 +79,11 @@ ok((await p.inputValue('#text')) === '', '“发送”后手机输入框清空')
 ok((await p.textContent('#recent')).includes('bbcast'), '最近发送里有刚发的文字');
 await p.screenshot({ path: `${OUT}/phone-input.png` });
 
-// 上传：手机端不设 accept 防止 Android WebView 白名单与 iOS 自定义 UTI 将 .apk 置灰，静态资源带 no-cache；非 APK 直接拒绝
+// 上传：手机端不设 accept 防止 Android WebView 白名单与 iOS 自定义 UTI 将 .apk 置灰，静态资源带 no-cache；显示电视架构提示；非 APK 直接拒绝
 await p.tap('.pseg [data-page=upload]');
 ok((await p.getAttribute('#file', 'accept')) === null, '手机版文件选择不设 accept 过滤');
 ok((await fetch(`${BASE}/web/app.js`)).headers.get('cache-control') === 'no-cache', '网页静态资源返回 Cache-Control: no-cache');
+ok(await p.isVisible('#tvArch') && /64 位|32 位|架构/.test(await p.textContent('#tvArch')), `上传页显示电视架构提示：${await p.textContent('#tvArch')}`);
 writeFileSync(`${OUT}/note.txt`, 'hello');
 await p.setInputFiles('#file', [`${OUT}/note.txt`]);
 ok((await p.textContent('.row small')).includes('note.txt 不是 APK'), '非 APK 文件被拒绝并提示文件名');

@@ -350,4 +350,16 @@
     <string name="touch_drag_needs_adb">Press-and-drag requires \"Enhanced · ADB debugging\"</string>
     <string name="chk_a11y_crashed">Disconnected · Turn off and back on in settings</string>
     <string name="pill_a11y_crashed">Accessibility disconnected: turn BB Cast off and back on in Accessibility settings</string>
+    <string name="arch_64">64-bit</string>
+    <string name="arch_32">32-bit</string>
+    <string name="chk_arch">App ABI</string>
+    <string name="chk_arch_32_only">32-bit only · armeabi-v7a</string>
+    <string name="chk_arch_64_32">64 / 32-bit · arm64-v8a</string>
+    <string name="chk_arch_64_only">64-bit only · arm64-v8a</string>
+    <string name="about_arch_32_only">32-bit OS · Supports 32-bit apps only (armeabi-v7a)</string>
+    <string name="about_arch_64_32">64-bit OS · Supports 64-bit &amp; 32-bit apps (arm64-v8a)</string>
+    <string name="about_arch_64_only">64-bit-only OS · Supports 64-bit apps only (arm64-v8a)</string>
+    <string name="push_abi_64_on_32">64-bit only; incompatible with this 32-bit TV</string>
+    <string name="push_abi_32_on_64">32-bit only; incompatible with this 64-bit-only TV</string>
+    <string name="push_abi_mismatch">Incompatible ABI (%1$s only)</string>
 </resources>

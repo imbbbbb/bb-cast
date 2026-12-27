@@ -158,6 +158,17 @@ function render() {
     span.append(tv.sdk < 30 ? t('shot_unsupported') : t('shot_unavailable'), document.createElement('br'), feature('shot').note);
     $('#bigshot').replaceChildren(span);
   }
+  const abis = tv.abis ?? [];
+  const tvArch = $('#tvArch');
+  if (abis.length) {
+    const has64 = abis.includes('arm64-v8a'), has32 = abis.includes('armeabi-v7a') || abis.includes('armeabi');
+    tvArch.hidden = false;
+    tvArch.classList.toggle('ok', has64 && has32);
+    tvArch.querySelector('span').textContent = !has64 && has32 ? t('arch_tip_32_only')
+      : has64 && has32 ? t('arch_tip_64_32')
+      : has64 ? t('arch_tip_64_only')
+      : t('arch_tip_other', abis.join(' / '));
+  } else tvArch.hidden = true;
   renderPushes();
   renderInput();
   renderPeers();
@@ -581,11 +592,12 @@ $('#drop').onclick = () => fileInput.click();
 fileInput.onchange = () => { addFiles([...fileInput.files]); fileInput.value = ''; };
 
 const pushHint = $('#pushHint');
-const rejected = []; // 不是 APK 的文件，只在本页显示
+const rejected = []; // 本地拦截的文件（非 APK 或与电视架构不兼容），只在本页显示
 const queue = []; // 已确认、等待上传：{ id, file }
 const mine = new Set(); // 本页确认过的记录，可以取消
 const progress = {}; // 记录 id → 本页上传进度
 let current = null; // 正在上传：{ id, xhr }
+let rejectSeq = 0;
 
 // 与电视端 Ui.mb 一致：不到 1 MB 的显示 KB
 const mb = n => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
@@ -602,13 +614,95 @@ const color = name => [...name].reduce((h, c) => h + c.charCodeAt(0), 0) % 6;
 // 兼容微信接收 APK 时自动附加的数字后缀（如 foo.apk.1、foo.apk.1.1），还原为真实 .apk 文件名
 const apkName = name => name.replace(/(\.apk)(?:\.\d+|\(\d+\))+$/i, '$1');
 
+const KNOWN_ABIS = ['arm64-v8a', 'armeabi-v7a', 'armeabi', 'x86_64', 'x86', 'mips64', 'mips', 'riscv64'];
+
+// 只读 APK 末尾的 ZIP 中央目录（几十 KB），毫秒级提取 lib/<架构>/*.so，不把整个大包读进内存；
+// 非标 ZIP 或异常时返回 null 放行，交由电视端兜底校验，绝不误杀有效安装包
+async function readApkAbis(file) {
+  try {
+    const tailLen = Math.min(file.size, 65557);
+    if (tailLen < 22) return null;
+    const tailStart = file.size - tailLen;
+    const tail = new DataView(await file.slice(tailStart, file.size).arrayBuffer());
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) {
+      if (tail.getUint32(i, true) === 0x06054b50 && tail.getUint16(i + 20, true) === tailLen - i - 22) { eocd = i; break; }
+    }
+    if (eocd < 0) {
+      for (let i = tailLen - 22; i >= 0; i--) {
+        if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+    }
+    if (eocd < 0) return null;
+    let cdSize = tail.getUint32(eocd + 12, true);
+    let cdOffset = tail.getUint32(eocd + 16, true);
+    if ((cdSize === 0xffffffff || cdOffset === 0xffffffff) && eocd >= 20 && tail.getUint32(eocd - 20, true) === 0x07064b50) {
+      const z64Off = Number(tail.getBigUint64(eocd - 12, true));
+      if (z64Off >= 0 && z64Off + 56 <= file.size) {
+        const z64 = new DataView(await file.slice(z64Off, z64Off + 56).arrayBuffer());
+        if (z64.getUint32(0, true) === 0x06064b50) {
+          cdSize = Number(z64.getBigUint64(40, true));
+          cdOffset = Number(z64.getBigUint64(48, true));
+        }
+      }
+    }
+    if (cdOffset < 0 || cdSize <= 0 || cdOffset + cdSize > file.size || cdSize > 64 * 1048576) return null;
+    const cdBuf = await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer();
+    const cd = new DataView(cdBuf);
+    const bytes = new Uint8Array(cdBuf);
+    const dec = new TextDecoder();
+    const found = new Set();
+    let pos = 0;
+    while (pos + 46 <= cd.byteLength) {
+      if (cd.getUint32(pos, true) !== 0x02014b50) break;
+      const nameLen = cd.getUint16(pos + 28, true);
+      const extraLen = cd.getUint16(pos + 30, true);
+      const commentLen = cd.getUint16(pos + 32, true);
+      const s = pos + 46;
+      if (s + nameLen > cd.byteLength) break;
+      if (nameLen >= 10 && bytes[s] === 0x6c && bytes[s + 1] === 0x69 && bytes[s + 2] === 0x62 && bytes[s + 3] === 0x2f &&
+          bytes[s + nameLen - 3] === 0x2e && bytes[s + nameLen - 2] === 0x73 && bytes[s + nameLen - 1] === 0x6f) {
+        const rel = dec.decode(bytes.subarray(s + 4, s + nameLen));
+        const slash = rel.indexOf('/');
+        if (slash > 0 && rel.indexOf('/', slash + 1) < 0) {
+          const abi = rel.slice(0, slash);
+          if (KNOWN_ABIS.includes(abi)) found.add(abi);
+        }
+      }
+      pos = s + nameLen + extraLen + commentLen;
+    }
+    return KNOWN_ABIS.filter(a => found.has(a));
+  } catch {
+    return null;
+  }
+}
+
+function checkApkAbi(apkAbis, tvAbis) {
+  if (!apkAbis?.length || !tvAbis?.length || apkAbis.some(a => tvAbis.includes(a))) return null;
+  const tv64 = tvAbis.includes('arm64-v8a'), tv32 = tvAbis.includes('armeabi-v7a') || tvAbis.includes('armeabi');
+  const apk64 = apkAbis.includes('arm64-v8a'), apk32 = apkAbis.includes('armeabi-v7a') || apkAbis.includes('armeabi');
+  if (!tv64 && tv32 && apk64 && !apk32) return { small: t('abi_64_on_32_small'), status: t('abi_64_on_32') };
+  if (tv64 && !tv32 && apk32 && !apk64) return { small: t('abi_32_on_64_small'), status: t('abi_32_on_64') };
+  return { small: t('abi_mismatch_small', apkAbis.join(' / '), tvAbis.join(' / ')), status: t('abi_mismatch', apkAbis.join('/')) };
+}
+
 async function addFiles(files) {
   pushHint.textContent = '';
   const apks = [];
+  // 按当前电视最新推送记录的时间锚定本地拦截项顺序，既让刚被拦下的文件排在最上面，又不受手机与电视时钟偏差影响
+  const baseTime = tv?.pushes?.[0]?.time ?? 0;
   for (const f of files) {
     const name = apkName(f.name);
-    if (/\.apk$/i.test(name)) apks.push({ file: f, name });
-    else rejected.unshift(f.name);
+    if (!/\.apk$/i.test(name)) {
+      rejected.unshift({ name: f.name, size: '', small: t('not_apk_small', f.name), status: t('not_apk'), sortTime: baseTime + (++rejectSeq) * 1e-4 });
+      continue;
+    }
+    const mismatch = checkApkAbi(await readApkAbis(f), tv?.abis);
+    if (mismatch) {
+      rejected.unshift({ name, size: mb(f.size), ...mismatch, sortTime: baseTime + (++rejectSeq) * 1e-4 });
+      continue;
+    }
+    apks.push({ file: f, name });
   }
   renderPushes();
   if (!apks.length) return;
@@ -655,7 +749,7 @@ $('#clearPushes').onclick = () => {
 };
 
 function renderPushes() {
-  const rows = rejected.map(name => ({ name, cls: 'bad', small: t('not_apk_small', name), status: t('not_apk'), size: '', end: 'xc' }));
+  const rows = rejected.map(r => ({ ...r, cls: 'bad', end: 'xc' }));
   for (const p of tv?.pushes ?? []) {
     const pct = progress[p.id];
     const uploading = pct !== undefined;
@@ -663,13 +757,14 @@ function renderPushes() {
     const ok = p.status === 'INSTALLED' && p.action === 'OPEN';
     const status = uploading ? t('uploading', pct) : ok ? day(p.time) : p.note;
     rows.push({
-      ...p, pct, status, size: mb(p.size),
+      ...p, sortTime: p.time, pct, status, size: mb(p.size),
       small: ok ? `${mb(p.size)} · ${day(p.time)}` : status,
       cls: p.status === 'FAILED' ? 'bad' : ok ? 'ok' : '',
       end: p.status === 'FAILED' ? 'xc' : p.status === 'INSTALLED' && p.action !== 'NONE' ? 'checkc' : '',
       cancel: mine.has(p.id) && (p.status === 'QUEUED' || p.status === 'UPLOADING'),
     });
   }
+  rows.sort((a, b) => b.sortTime - a.sortTime);
   $('#pushHead').hidden = !rejected.length && !(tv?.pushes ?? []).some(p => p.status === 'INSTALLED' || p.status === 'FAILED');
   $('#files').replaceChildren(...rows.map(r => {
     const el = document.createElement('div');
@@ -680,7 +775,9 @@ function renderPushes() {
     el.querySelector('b').textContent = r.name;
     el.querySelector('small').textContent = r.small;
     el.querySelector('.size').textContent = r.size;
-    el.querySelector('.pct').textContent = r.status;
+    const pctEl = el.querySelector('.pct');
+    pctEl.textContent = r.status;
+    if (r.small && r.small !== r.status) pctEl.title = r.small;
     const end = el.querySelector('.end');
     if (r.cancel) end.append(button(t('cancel'), 'wbtn', () => cancel(r.id)));
     if (r.action === 'OPEN') end.append(button(t('open'), 'obtn', () => pushAction(r.id, 'open')));

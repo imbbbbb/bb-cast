@@ -70,6 +70,8 @@
   .pfoot a, .side .ft a { text-decoration: none; }
 
   /* 上传 */
+  #tvArch { font-weight: 500; font-size: 12.5px; line-height: 1.45; color: var(--ink2); align-items: flex-start; }
+  #tvArch i { margin-top: 5px; }
   .drop { border-radius: 16px; background: rgba(41,151,255,.12); color: #64b5ff; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; font-size: 15px; font-weight: 600; min-height: 56px; width: 100%; }
   .drop .ic { font-size: 20px; }
   .list { display: flex; flex-direction: column; }
@@ -298,6 +300,7 @@
 
     <section class="panel" id="p-upload">
       <div class="tag" data-feature="push" hidden><i></i><span></span></div>
+      <div class="tag" id="tvArch" hidden><i></i><span></span></div>
       <button class="drop" id="drop">
         <svg class="ic"><use href="#i-upload"/></svg>
         <b class="desk-only" data-i18n="drop_here">把 APK 拖到这里</b>

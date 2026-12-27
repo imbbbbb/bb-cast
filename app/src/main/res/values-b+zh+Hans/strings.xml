@@ -350,4 +350,16 @@
     <string name="touch_drag_needs_adb">按住拖拽需开启“增强 · ADB 调试”</string>
     <string name="chk_a11y_crashed">异常断开 · 请在设置中先关闭再重新开启</string>
     <string name="pill_a11y_crashed">无障碍服务异常断开：请在系统无障碍设置中将其关闭再重新开启</string>
+    <string name="arch_64">64 位</string>
+    <string name="arch_32">32 位</string>
+    <string name="chk_arch">应用架构</string>
+    <string name="chk_arch_32_only">仅 32 位 · armeabi-v7a</string>
+    <string name="chk_arch_64_32">64 / 32 位 · arm64-v8a</string>
+    <string name="chk_arch_64_only">仅 64 位 · arm64-v8a</string>
+    <string name="about_arch_32_only">32 位系统 · 仅支持 32 位应用（armeabi-v7a）</string>
+    <string name="about_arch_64_32">64 位系统 · 支持 64 位与 32 位应用（arm64-v8a）</string>
+    <string name="about_arch_64_only">纯 64 位系统 · 仅支持 64 位应用（arm64-v8a）</string>
+    <string name="push_abi_64_on_32">仅支持 64 位，这台 32 位电视无法安装</string>
+    <string name="push_abi_32_on_64">仅支持 32 位，这台纯 64 位电视无法安装</string>
+    <string name="push_abi_mismatch">架构不兼容（仅支持 %1$s）</string>
 </resources>

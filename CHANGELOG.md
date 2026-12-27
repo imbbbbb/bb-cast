@@ -10,6 +10,14 @@
 
 ### [Unreleased]
 
+### [1.1.6] - 2026-12-27
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 电视端「自检」页与「设置 › 关于」页新增支持的应用位数与架构详情（区分纯 32 位 `armeabi-v7a`、64 / 32 位双兼容与纯 64 位 `arm64-v8a`），方便直接确认当前电视支持 32 位还是 64 位软件。
+- 网页端「上传」界面常驻提示当前电视支持的位数与安装包架构后缀，并在选择或拖入 APK 瞬间通过本地读取 ZIP 中央目录识别原生库架构：遇到不兼容的安装包（如向 32 位电视上传纯 64 位应用）直接秒级拦截并提示原因，无需先在电视确认接收或白传流量；电视端收包后亦增加同等架构兜底校验。
+
 ### [1.1.5] - 2026-12-22
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -85,6 +93,14 @@ Every release states whether the license changed. Versions already released unde
 
 ### [Unreleased]
 
+### [1.1.6] - 2026-12-27
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- Added supported app bitness and ABI details (distinguishing 32-bit-only `armeabi-v7a`, 64/32-bit dual-compatible, and 64-bit-only `arm64-v8a` systems) to the TV's Self-check and Settings › About screens.
+- Added an upfront architecture banner on the web Upload tab and instant local APK ABI inspection via the ZIP Central Directory: incompatible APKs (such as a 64-bit-only app selected for a 32-bit TV) are blocked immediately in the browser before popping up a TV prompt or uploading any data, backed by a matching server-side ABI check on the TV.
+
 ### [1.1.5] - 2026-12-22
 
 License unchanged (PolyForm Noncommercial 1.0.0).
@@ -150,7 +166,8 @@ License unchanged (PolyForm Noncommercial 1.0.0).
 - The TV app and the web page are available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 - License: PolyForm Noncommercial 1.0.0. Source-available; free for noncommercial use; commercial use needs a separate license.
 
-[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.5...HEAD
+[Unreleased]: https://github.com/imbbbbb/bb-cast/compare/v1.1.6...HEAD
+[1.1.6]: https://github.com/imbbbbb/bb-cast/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/imbbbbb/bb-cast/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/imbbbbb/bb-cast/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/imbbbbb/bb-cast/compare/v1.1.2...v1.1.3

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Color
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -258,6 +259,8 @@ class SettingsActivity : Activity() {
         pane.addView(Ui.text(this, "BB Cast", 24f, 0xFFF5F5F7.toInt(), bold = true), Ui.wrap(this, top = 13f))
         pane.addView(Ui.text(this, getString(R.string.about_version, packageManager.getPackageInfo(packageName, 0).versionName),
             12f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 2f))
+        pane.addView(Ui.text(this, "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${Checks.aboutArchLabel(this)}",
+            11.5f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 4f))
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
