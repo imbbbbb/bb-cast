@@ -62,7 +62,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        startForegroundService(Intent(this, ServerService::class.java))
+        AndroidCompat.startForegroundService(this, Intent(this, ServerService::class.java))
         // 第一次打开先走首次引导（权限、遥控方式）；跳过的项由主界面的状态块和提示条标出
         if (GuideActivity.needed(this)) startActivity(Intent(this, GuideActivity::class.java))
         Update.checkOnLaunch(this)
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
 
     private fun restartServer() {
         stopService(Intent(this, ServerService::class.java))
-        startForegroundService(Intent(this, ServerService::class.java))
+        AndroidCompat.startForegroundService(this, Intent(this, ServerService::class.java))
         root.postDelayed({ render() }, 1000)
     }
 

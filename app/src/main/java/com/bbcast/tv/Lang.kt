@@ -35,7 +35,7 @@ object Lang {
         val tag = if (android.os.Build.VERSION.SDK_INT >= 33) {
             ctx.getSystemService(android.app.LocaleManager::class.java).applicationLocales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag()
         } else null
-        return of(tag ?: ctx.resources.configuration.locales[0].toLanguageTag())
+        return of(tag ?: AndroidCompat.systemLocale(ctx.resources.configuration).toLanguageTag())
     }
 
     /**

@@ -61,7 +61,7 @@ object Update {
         thread {
             state = try {
                 val latest = fetchLatest(sources(BuildConfig.UPDATE_URL)) { get(it).decodeToString() }
-                val current = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
+                val current = AndroidCompat.versionCode(app.packageManager.getPackageInfo(app.packageName, 0))
                 Diag.result("在线升级", "最新 ${latest.versionName}（${latest.versionCode}），当前 $current")
                 if (latest.versionCode > current) {
                     lastAvailable = latest
@@ -87,10 +87,10 @@ object Update {
                 downloadWithFallback(latest, f) { state = State.Downloading(latest, it) }
                 val bad = verify(f.length(), sha256(f), latest)
                     ?: app.packageManager.getPackageArchiveInfo(f.path, 0).let { info ->
-                        val current = app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode
+                        val current = AndroidCompat.versionCode(app.packageManager.getPackageInfo(app.packageName, 0))
                         when {
                             info == null || info.packageName != app.packageName -> R.string.upd_err_package
-                            info.longVersionCode <= current -> R.string.upd_err_version
+                            AndroidCompat.versionCode(info) <= current -> R.string.upd_err_version
                             else -> null
                         }
                     }
@@ -225,7 +225,7 @@ object Update {
         val c = open(url)
         try {
             if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            val total = c.contentLengthLong
+            val total = AndroidCompat.contentLength(c)
             var done = 0L
             var shown = -1
             c.inputStream.use { input ->

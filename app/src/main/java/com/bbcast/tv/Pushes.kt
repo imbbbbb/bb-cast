@@ -297,7 +297,7 @@ object Pushes {
                 return p.note
             }
             p.pkg = info.packageName
-            p.version = info.longVersionCode
+            p.version = AndroidCompat.versionCode(info)
             p.status = Status.WAITING
             p.note = Msg(R.string.push_waiting_install_queue)
             commitNext()
@@ -324,7 +324,7 @@ object Pushes {
     fun installLocal(f: File, name: String, from: String) {
         val info = app.packageManager.getPackageArchiveInfo(f.path, 0)!!
         val p = Push(UUID.randomUUID().toString(), name, f.length(), from, System.currentTimeMillis(), Status.UPLOADING,
-            pkg = info.packageName, version = info.longVersionCode)
+            pkg = info.packageName, version = AndroidCompat.versionCode(info))
         synchronized(this) {
             list.add(0, p)
             changed()
@@ -374,7 +374,8 @@ object Pushes {
                         installer.openSession(sid).use { s -> s.openWrite("base.apk", 0, f.length()).use { out -> f.inputStream().use { it.copyTo(out) } } }
                         next.session = sid
                     }
-                    val pending = PendingIntent.getBroadcast(app, next.session, Intent(app, InstallReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                    val pending = PendingIntent.getBroadcast(app, next.session, Intent(app, InstallReceiver::class.java), mutable or PendingIntent.FLAG_UPDATE_CURRENT)
                     installer.openSession(next.session).use { it.commit(pending.intentSender) }
                     next.status = Status.INSTALLING
                     next.note = Msg(R.string.push_waiting_confirm)
@@ -599,7 +600,7 @@ object Pushes {
         app.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: app.packageManager.getLaunchIntentForPackage(pkg)
 
     private fun installedVersion(pkg: String): Long? = try {
-        app.packageManager.getPackageInfo(pkg, 0).longVersionCode
+        AndroidCompat.versionCode(app.packageManager.getPackageInfo(pkg, 0))
     } catch (e: PackageManager.NameNotFoundException) {
         null
     }

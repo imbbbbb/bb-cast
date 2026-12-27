@@ -1,6 +1,6 @@
-# 每次推送和 PR：构建 Debug 包、跑 lint 和单元测试。
+# 每次推送和 PR：构建最低支持 Android 6（API 23）的 Debug 包、跑 lint 和单元测试。
 # 不签名、不发版；模拟器测试太重，在本机用 tools/run-all.sh 跑
-name: build
+name: Android 6 APK build
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
 
 jobs:
   build:
+    name: Build Android 6 compatible APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: bb-cast-debug
+          name: bb-cast-android6-debug
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/reports/

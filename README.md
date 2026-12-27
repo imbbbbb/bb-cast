@@ -9,7 +9,7 @@ English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.i
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions, which you can turn off (see [Online updates](#online-updates)).
 
-Current version: `1.1.6`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.1.6`. Supports Android 6 (API 23) and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
@@ -130,7 +130,7 @@ You need JDK 21 and the Android SDK (platform 36); Gradle installs NDK 28.2.1367
 ./gradlew assembleRelease    # with a signing key (see below); output app/build/outputs/apk/release/app-release.apk
 ```
 
-Debug builds are signed with the debug key and can't update a release build, or vice versa. Every push to GitHub runs Actions to build a debug APK, run lint and unit tests (`.github/workflows/build.yml`).
+Debug builds are signed with the debug key and can't update a release build, or vice versa. Every push to GitHub runs Actions to build an Android 6-compatible debug APK, run lint and unit tests (`.github/workflows/build.yml`); download the `bb-cast-android6-debug` artifact from the workflow run.
 
 ### Code map
 

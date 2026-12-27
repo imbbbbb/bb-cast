@@ -73,13 +73,13 @@ object Checks {
         val accessibilityOn = Setup.accessibilityOn(ctx)
         val imeIsOurs = Setup.imeIsOurs(ctx)
         val imeEnabled = Setup.imeEnabled(ctx)
-        val canInstall = ctx.packageManager.canRequestPackageInstalls()
+        val canInstall = AndroidCompat.canRequestPackageInstalls(ctx)
         val location = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val serverOk = ServerService.startError == null
 
         val accessibilityFix = Setup.accessibilitySettingsIntent(ctx) ?: Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         val imeFix = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
-        val installFix = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$pkg"))
+        val installFix = AndroidCompat.installSettingsIntent(ctx)
         val remoteFix = SettingsActivity.page(ctx, SettingsActivity.Page.REMOTE)
     }
 
@@ -226,8 +226,14 @@ object Checks {
 
     /** 安装包签名证书 SHA-256 的前 8 字节，放在导出诊断里便于核对安装包签名 */
     private fun signature(ctx: Context): String {
-        val cert = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            .signingInfo!!.apkContentsSigners[0].toByteArray()
+        val cert = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo!!.apkContentsSigners[0].toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
+                .signatures!![0].toByteArray()
+        }
         return java.security.MessageDigest.getInstance("SHA-256").digest(cert).take(8).joinToString(":") { "%02X".format(it) }
     }
 
@@ -280,7 +286,7 @@ object Checks {
             .put("settingsApp", Setup.androidSettingsIntent(ctx)?.resolveActivity(ctx.packageManager)?.packageName ?: "")
             .put("settingsPages", pages)
             // 电视的系统语言（导出时 ctx 被换成了中文，不能用它）；按应用设置的语言另记
-            .put("locale", android.content.res.Resources.getSystem().configuration.locales.toLanguageTags())
+            .put("locale", AndroidCompat.localeTags(android.content.res.Resources.getSystem().configuration))
             // 按应用设置语言是安卓 13 才有的
             .put("appLocale", if (Build.VERSION.SDK_INT >= 33) ctx.getSystemService(android.app.LocaleManager::class.java).applicationLocales.toLanguageTags() else "")
     }
@@ -290,7 +296,7 @@ object Checks {
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         // 不含 IP 控制密钥
         return JSONObject()
-            .put("version", info.versionName).put("versionCode", info.longVersionCode)
+            .put("version", info.versionName).put("versionCode", AndroidCompat.versionCode(info))
             .put("remoteMode", Remote.mode().name).put("remoteConnecting", Remote.connecting)
             .put("remoteError", Remote.error?.let { Lang.log(it) } ?: "")
             .put("imeDefault", f.imeIsOurs).put("imeEnabled", f.imeEnabled).put("accessibility", f.accessibilityOn)

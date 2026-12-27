@@ -112,7 +112,7 @@ object Peers {
         if (!started || resolving != null) return
         val info = queue.removeFirstOrNull() ?: return
         resolving = info.serviceName
-        @Suppress("DEPRECATION") // 安卓 14 起推荐 registerServiceInfoCallback，minSdk 28 只能用这个
+        @Suppress("DEPRECATION") // 安卓 14 起推荐 registerServiceInfoCallback；旧版仍使用 resolveService
         nsd.resolveService(info, object : NsdManager.ResolveListener {
             override fun onServiceResolved(r: NsdServiceInfo) {
                 if (!started) return

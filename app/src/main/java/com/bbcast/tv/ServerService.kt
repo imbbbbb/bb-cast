@@ -61,8 +61,13 @@ class ServerService : Service() {
 
     private fun promoteForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("server", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
-        val n = Notification.Builder(this, "server").setContentTitle(getString(R.string.notif_running)).setSmallIcon(R.mipmap.ic_launcher).build()
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(NotificationChannel("server", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
+            Notification.Builder(this, "server")
+        } else {
+            Notification.Builder(this).setPriority(Notification.PRIORITY_MIN)
+        }
+        val n = builder.setContentTitle(getString(R.string.notif_running)).setSmallIcon(R.mipmap.ic_launcher).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
     }
 

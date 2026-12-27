@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         applicationId = "com.bbcast.tv"
-        minSdk = 28
+        minSdk = 23
         targetSdk = 35
         versionCode = 38
         versionName = "1.1.6"
@@ -55,10 +55,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("io.ktor:ktor-server-cio:3.6.1")
     implementation("io.ktor:ktor-server-websockets:3.6.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

@@ -8,7 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -178,9 +177,9 @@ object Setup {
             R.string.g_install_title,
             R.string.g_install_note,
             R.drawable.ic_download, Ui.BLUE,
-            { it.packageManager.canRequestPackageInstalls() },
-            { ctx -> ctx.getString(if (ctx.packageManager.canRequestPackageInstalls()) R.string.g_allowed else R.string.g_not_allowed) },
-            R.string.g_open_settings to { ctx -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")) },
+            AndroidCompat::canRequestPackageInstalls,
+            { ctx -> ctx.getString(if (AndroidCompat.canRequestPackageInstalls(ctx)) R.string.g_allowed else R.string.g_not_allowed) },
+            R.string.g_open_settings to AndroidCompat::installSettingsIntent,
             emptyList(),
             "adb shell appops set com.bbcast.tv REQUEST_INSTALL_PACKAGES allow",
         ),
