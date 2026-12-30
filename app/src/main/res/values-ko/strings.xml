@@ -161,7 +161,6 @@
     <string name="pair_denied">승인되지 않음</string>
     <string name="via_qr">QR 스캔</string>
     <string name="via_tv">TV에서 허용</string>
-    <string name="push_apk_only">.apk 파일만 받음</string>
     <string name="notif_channel">웹 서비스</string>
     <string name="notif_running">BB Cast가 실행 중</string>
     <string name="net_wired">유선 네트워크</string>
@@ -362,4 +361,18 @@
     <string name="push_abi_64_on_32">64비트 전용 앱이라 이 32비트 TV에 설치할 수 없음</string>
     <string name="push_abi_32_on_64">32비트 전용 앱이라 이 64비트 전용 TV에 설치할 수 없음</string>
     <string name="push_abi_mismatch">아키텍처 호환 안 됨(%1$s 전용)</string>
+    <string name="push_empty_file">빈 파일은 전송할 수 없습니다</string>
+    <string name="push_prompt_many_files">파일 %1$d개를 받을까요?</string>
+    <string name="push_prompt_many_items">항목 %1$d개를 받을까요?</string>
+    <string name="push_prompt_accept_file">받기</string>
+    <string name="push_save_failed">저장 실패: %1$s</string>
+    <string name="push_saved_to">%1$s에 저장됨</string>
+    <string name="push_split_empty">분할 패키지에 APK 파일이 없습니다</string>
+    <string name="push_split_mixed_pkg">분할 패키지의 APK 앱이 서로 다릅니다</string>
+    <string name="push_split_unsupported">이 TV는 분할 APK 설치를 지원하지 않습니다. 단일 APK를 사용해 주세요</string>
+    <string name="apps_not_found">앱을 찾을 수 없습니다</string>
+    <string name="apps_uninstall_self">BB Cast 자체는 삭제할 수 없습니다</string>
+    <string name="apps_uninstall_system">시스템 앱은 삭제할 수 없습니다</string>
+    <string name="apps_uninstall_shown">TV에 삭제 확인 창을 표시했습니다</string>
+    <string name="apps_need_a11y_or_fg">접근성이 꺼져 있고 BB Cast가 화면에 없어 TV에서 열 수 없습니다. TV에서 BB Cast를 열거나 접근성을 켜 주세요</string>
 </resources>

@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="/web/icon.png">
+<link rel="apple-touch-icon" href="/web/icon.png">
 <title>BB Cast</title>
 <style>
-  :root { --ink:#f5f5f7; --ink2:#c7c7cc; --ink3:#8e8e93; --ink4:#636366; --fill:rgba(255,255,255,.08); --fill2:rgba(255,255,255,.14);
+  :root { color-scheme: dark; --ink:#f5f5f7; --ink2:#c7c7cc; --ink3:#8e8e93; --ink4:#636366; --fill:rgba(255,255,255,.08); --fill2:rgba(255,255,255,.14);
     --blue:#0071e3; --blue2:#2997ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a; }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { background: #000; -webkit-text-size-adjust: 100%; }
   body { margin: 0; min-height: 100vh; min-height: 100dvh; background: #000; color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
@@ -104,7 +107,37 @@
   .tvtext { font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .password { -webkit-text-security: disc; }
   .recent { display: flex; flex-direction: column; gap: 6px; }
-  .recent button { text-align: left; background: var(--fill); border-radius: 12px; padding: 11px 14px; min-height: 44px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titem { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 12px; min-height: 44px; padding-left: 14px; }
+  .titem .txt { flex: 1; min-width: 0; text-align: left; padding: 11px 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titem .pin { width: 40px; height: 44px; flex: none; display: grid; place-items: center; color: var(--ink4); border-radius: 0 12px 12px 0; }
+  .titem .pin.on { color: var(--orange); }
+  .titem .pin.on .ic { fill: currentColor; }
+  .titem:active { background: rgba(255,255,255,.14); }
+
+  /* 手机遥控页截屏折叠条（电脑版隐藏） */
+  .shotbar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--fill); color: var(--ink2); font-size: 13.5px; font-weight: 600; }
+  .shotbar .sb-l { display: inline-flex; align-items: center; gap: 8px; }
+  .shotbar .sb-r { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--ink3); }
+  .shotbar .sb-chev { font-size: 15px; color: var(--ink3); transition: transform .18s; }
+  .shotbar[aria-expanded=true] .sb-chev { transform: rotate(180deg); }
+  body:not(.desk) .shotcol.collapsed :is(#bigshot, #shotMeta) { display: none; }
+
+  /* 应用 */
+  .appbar { display: flex; align-items: center; gap: 8px; }
+  .appbar input { flex: 1; min-width: 0; min-height: 38px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; }
+  .appbar input:focus { outline: 2px solid rgba(41,151,255,.6); }
+  .ibtn { width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--fill); color: var(--ink2); display: grid; place-items: center; font-size: 17px; }
+  .ibtn:active { background: rgba(255,255,255,.2); }
+  .approw { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
+  .desk .approw { border-bottom: 1px solid rgba(255,255,255,.06); padding: 12px 0; }
+  .desk .approw:last-child { border-bottom: 0; }
+  .apimg { width: 38px; height: 38px; border-radius: 10px; background: var(--fill); object-fit: cover; flex: none; display: block; }
+  .approw b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .approw small { display: block; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .approw .end { display: flex; align-items: center; gap: 8px; }
+  .obtn.danger { background: rgba(255,69,58,.14); color: #ff6961; }
+  .obtn.danger.arm { background: var(--red); color: #fff; }
+  .empty { text-align: center; color: var(--ink3); font-size: 13.5px; padding: 28px 12px; }
 
   /* 遥控 */
   .pad { position: relative; margin: 6px auto 4px; width: 220px; height: 220px; border-radius: 50%; background: var(--fill); flex: none; }
@@ -191,6 +224,7 @@
   .desk .row { grid-template-columns: 38px minmax(0,1fr) 80px minmax(0,220px) 120px; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13.5px; color: var(--ink3); }
   .desk .row:last-child { border-bottom: 0; }
   .desk .row .size, .desk .row .pct { display: block; }
+  .desk .row .pct { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .desk .row small { display: none; }
   .desk .row b { color: var(--ink); }
   .desk .row.ok .pct { color: var(--green); } .desk .row.bad .pct { color: #ff6961; }
@@ -256,6 +290,9 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
 </svg>
 
 <!-- 授权完成前只显示这一块：连接中 / 等待电视确认 / 未获授权 -->
@@ -279,6 +316,7 @@
     <button class="si" data-page="upload"><svg class="ic"><use href="#i-upload"/></svg><span data-i18n="nav_upload">上传</span></button>
     <button class="si" data-page="input"><svg class="ic"><use href="#i-kb"/></svg><span data-i18n="nav_input">输入</span></button>
     <button class="si" data-page="remote"><svg class="ic"><use href="#i-remote"/></svg><span data-i18n="nav_remote">遥控</span></button>
+    <button class="si" data-page="apps"><svg class="ic"><use href="#i-apps"/></svg><span data-i18n="nav_apps">应用</span></button>
     <div class="ft num"><span class="ver"></span> · <a class="diag" href="#" data-i18n="export_diag">导出诊断</a> · <a href="https://github.com/imbbbbb/bb-cast" target="_blank" rel="noopener">GitHub</a> · <a href="https://t.me/me888888888888" target="_blank" rel="noopener" data-i18n="contact_author">联系作者</a></div>
   </aside>
 
@@ -293,6 +331,7 @@
     <button role="tab" data-page="upload" data-i18n="nav_upload">上传</button>
     <button role="tab" data-page="input" data-i18n="nav_input">输入</button>
     <button role="tab" data-page="remote" data-i18n="nav_remote">遥控</button>
+    <button role="tab" data-page="apps" data-i18n="nav_apps">应用</button>
   </nav>
 
   <main>
@@ -325,14 +364,21 @@
       </div>
       <button class="pbtn" id="send" data-i18n="send_to_tv">发送到电视</button>
       <div class="hint" id="inputHint"></div>
+      <div class="recent-t" id="pinnedTitle" hidden><span data-i18n="pinned_title">常用 · 点按即可填入</span></div>
+      <div class="recent" id="pinned"></div>
       <div class="recent-t" id="recentTitle" hidden><span data-i18n="recent_title">最近发送 · 点按可再次填入</span><button id="clearRecent" data-i18n="t_clear">清空</button></div>
       <div class="recent" id="recent"></div>
       <div class="kh desk-only"><span><span class="kc">⏎</span><span data-i18n="kh_send">发送</span></span><span><span class="kc">⇧</span><span class="kc">⏎</span><span data-i18n="kh_newline">换行</span></span></div>
     </section>
 
     <section class="panel" id="p-remote">
-      <!-- 截屏：电脑版在左边常驻大图；手机版在遥控面板顶部常驻 -->
-      <div class="shotcol">
+      <!-- 截屏：电脑版在左边常驻大图；手机版默认收起为顶部轻量条，点一下展开 -->
+      <div class="shotcol collapsed" id="shotCol">
+        <button class="shotbar mobile-only" id="shotToggle" aria-expanded="false">
+          <span class="sb-l"><svg class="ic"><use href="#i-tv"/></svg><span data-i18n="tv_screen">电视画面</span></span>
+          <span class="sb-r" id="shotToggleLabel"></span>
+          <svg class="ic sb-chev"><use href="#i-down"/></svg>
+        </button>
         <button class="shot bigshot" id="bigshot" title="点击刷新截屏" data-i18n-title="shot_refresh_title"><span data-i18n="shot_tap">点击截屏</span></button>
         <div class="meta mobile-only" id="shotMeta"><span data-i18n="shot_meta">点击画面刷新 · 版权视频会是黑屏</span><button id="viewShot" data-i18n="shot_view">查看大图 / 存储</button></div>
         <div class="kh desk-only"><span><span class="kc">←</span><span class="kc">→</span><span class="kc">↑</span><span class="kc">↓</span><span data-i18n="kh_move">移动</span></span><span><span class="kc">⏎</span><span data-i18n="kh_ok">确定</span></span><span><span class="kc">esc</span><span data-i18n="kh_back">返回</span></span><span><span class="kc" data-i18n="kh_space_key">空格</span><span data-i18n="kh_play">播放 / 暂停</span></span><span id="shotHint" data-i18n="shot_hint">点击画面刷新截屏</span></div>
@@ -367,6 +413,19 @@
         <div class="rtoast" id="rtoast" hidden><svg class="ic"><use href="#i-lock"/></svg><span><span id="rtoastTitle"></span><small id="rtoastNote"></small>
           <span class="ta" id="rtoastActions" hidden><button id="remoteRetry" data-i18n="retry">重试</button><button id="remoteStandard" data-i18n="use_standard">用标准模式</button></span></span></div>
       </div>
+    </section>
+
+    <section class="panel" id="p-apps">
+      <div class="appbar">
+        <input type="search" id="appSearch" placeholder="搜索应用名或包名…" data-i18n-ph="apps_search_ph" autocomplete="off">
+        <div class="rseg" role="tablist">
+          <button role="tab" data-appfilter="user" aria-selected="true" data-i18n="apps_filter_user">用户</button>
+          <button role="tab" data-appfilter="all" aria-selected="false" data-i18n="apps_filter_all">全部</button>
+        </div>
+        <button class="ibtn" id="appsRefresh" aria-label="刷新" title="刷新" data-i18n-aria="refresh" data-i18n-title="refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      </div>
+      <div class="hint" id="appsHint"></div>
+      <div class="list" id="appsList"></div>
     </section>
 
     <div class="pfoot num"><span class="ver"></span> · <a class="diag" href="#" data-i18n="export_diag">导出诊断</a> · <a href="https://github.com/imbbbbb/bb-cast" target="_blank" rel="noopener">GitHub</a> · <a href="https://t.me/me888888888888" target="_blank" rel="noopener" data-i18n="contact_author">联系作者</a></div>

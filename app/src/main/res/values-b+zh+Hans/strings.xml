@@ -161,7 +161,6 @@
     <string name="pair_denied">未获授权</string>
     <string name="via_qr">扫码</string>
     <string name="via_tv">电视允许</string>
-    <string name="push_apk_only">只接收 .apk 文件</string>
     <string name="notif_channel">网页服务</string>
     <string name="notif_running">BB Cast 正在运行</string>
     <string name="net_wired">有线网络</string>
@@ -362,4 +361,18 @@
     <string name="push_abi_64_on_32">仅支持 64 位，这台 32 位电视无法安装</string>
     <string name="push_abi_32_on_64">仅支持 32 位，这台纯 64 位电视无法安装</string>
     <string name="push_abi_mismatch">架构不兼容（仅支持 %1$s）</string>
+    <string name="push_empty_file">不支持空文件</string>
+    <string name="push_prompt_many_files">接收 %1$d 个文件？</string>
+    <string name="push_prompt_many_items">接收 %1$d 个项目？</string>
+    <string name="push_prompt_accept_file">接收</string>
+    <string name="push_save_failed">保存失败：%1$s</string>
+    <string name="push_saved_to">已保存到 %1$s</string>
+    <string name="push_split_empty">分包里没有找到 APK 文件</string>
+    <string name="push_split_mixed_pkg">分包内的 APK 不属于同一个应用</string>
+    <string name="push_split_unsupported">此电视系统不支持分包安装，请改用单 APK 安装包</string>
+    <string name="apps_not_found">找不到这个应用</string>
+    <string name="apps_uninstall_self">不能卸载 BB Cast 自身</string>
+    <string name="apps_uninstall_system">系统预装应用不能卸载</string>
+    <string name="apps_uninstall_shown">已在电视上弹出卸载确认</string>
+    <string name="apps_need_a11y_or_fg">无障碍未开启且 BB Cast 不在前台，无法拉起电视界面；请先在电视上打开 BB Cast 或开启无障碍</string>
 </resources>

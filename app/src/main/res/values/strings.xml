@@ -161,7 +161,6 @@
     <string name="pair_denied">Not authorized</string>
     <string name="via_qr">QR code</string>
     <string name="via_tv">Allowed on TV</string>
-    <string name="push_apk_only">Only .apk files are accepted</string>
     <string name="notif_channel">Web service</string>
     <string name="notif_running">BB Cast is running</string>
     <string name="net_wired">Wired network</string>
@@ -362,4 +361,18 @@
     <string name="push_abi_64_on_32">64-bit only; incompatible with this 32-bit TV</string>
     <string name="push_abi_32_on_64">32-bit only; incompatible with this 64-bit-only TV</string>
     <string name="push_abi_mismatch">Incompatible ABI (%1$s only)</string>
+    <string name="push_empty_file">Empty files are not supported</string>
+    <string name="push_prompt_many_files">Receive %1$d files?</string>
+    <string name="push_prompt_many_items">Receive %1$d items?</string>
+    <string name="push_prompt_accept_file">Receive</string>
+    <string name="push_save_failed">Save failed: %1$s</string>
+    <string name="push_saved_to">Saved to %1$s</string>
+    <string name="push_split_empty">No APK files found in bundle</string>
+    <string name="push_split_mixed_pkg">APKs in bundle belong to different apps</string>
+    <string name="push_split_unsupported">Split APK install is not supported on this TV; use a single APK</string>
+    <string name="apps_not_found">App not found</string>
+    <string name="apps_uninstall_self">Cannot uninstall BB Cast itself</string>
+    <string name="apps_uninstall_system">System apps cannot be uninstalled</string>
+    <string name="apps_uninstall_shown">Uninstall confirmation shown on TV</string>
+    <string name="apps_need_a11y_or_fg">Accessibility is off and BB Cast is not in the foreground; open BB Cast on the TV or enable Accessibility first</string>
 </resources>

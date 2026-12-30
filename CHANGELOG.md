@@ -10,6 +10,21 @@
 
 ### [Unreleased]
 
+### [1.2.0] - 2026-12-30
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 支持推送并安装分包应用（`.apks` / `.xapk` / `.apkm`）：前端按 ZIP 中央目录对明确声明 ABI 的分包前置拦截，电视端自动按 `Build.SUPPORTED_ABIS` 优先级筛选匹配架构的子包写入同一 `PackageInstaller` 会话安装。
+- 支持通过上传页直接推送普通文件（如 `.m3u`、`.json`、`.srt`、图片等）：电视确认接收后，Android 10+ 零存储权限写入公共 `Download/BBCast/`，Android 9 写入应用外部 `Download/BBCast/`，并在推送记录中展示准确保存路径。
+- 网页端新增「应用」标签页：列出电视上所有可启动应用（含无 TV Banner 的侧载手机应用），支持搜索、「用户 / 全部」筛选、真实图标、一键打开、两段式防误触调起系统卸载确认，以及卸载/安装后通过 `appsGen` 自动无闪烁刷新。
+- 网页端「输入」页支持将常用文本星标固定到「常用」（清空最近发送不影响收藏，取消固定时退回最近发送顶部防手滑丢失）。
+- 网页端补齐官方 `icon` / `apple-touch-icon` 图标，并增加 `<meta name="darkreader-lock">` 与根元素深色声明，防止 Safari 暗黑扩展（如 Dark Night / Dark Reader）二次反色导致按钮底色与状态圆点丢失。
+
+#### 改进
+- 手机端遥控页截屏预览默认收起为顶部轻量条，使方向盘、返回/主页/菜单与音量全部落在一个首屏内，点击可一键展开并记住展开状态；电脑版左侧截屏大图保持不变。
+- 优化无障碍未开启且 BB Cast 退到后台时打开/卸载应用的后台启动（BAL）提示，不再误报成功；优化 `#appSearch` 字号防止 iOS Safari 聚焦自动缩放、非方形应用图标等比绘制与电脑版长保存路径单行省略。
+
 ### [1.1.6] - 2026-12-27
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -92,6 +107,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.2.0] - 2026-12-30
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- Added split APK bundle push and install support (`.apks` / `.xapk` / `.apkm`): inspects declared ABI splits locally in the browser before upload, and automatically selects matching native splits by `Build.SUPPORTED_ABIS` priority into a single `PackageInstaller` session on the TV.
+- Added ordinary file pushing (`.m3u`, `.json`, `.srt`, images, etc.) on the unified Upload tab: after TV confirmation, files stream to `Download/BBCast/` via `MediaStore.Downloads` with zero storage permissions on Android 10+ (or the app's external `Download/BBCast/` on Android 9) and display the exact saved path.
+- Added a web **Apps** tab listing launchable TV and sideloaded phone apps with search, User/All filtering, real icons, one-tap launch, two-tap protected Android uninstall confirmation, and automatic flicker-free refresh via `appsGen`.
+- Added pinned favorites on the web **Input** tab (unaffected by clearing recent items; unpinning returns the item to recent history to prevent accidental loss).
+- Added official web `icon` / `apple-touch-icon` assets and `<meta name="darkreader-lock">` + root dark `color-scheme` declarations to prevent Safari dark-mode extensions (such as Dark Night / Dark Reader) from overriding native dark UI backgrounds and status dots.
+
+#### Changed
+- Collapsed the mobile Remote tab screenshot preview into a compact top toggle bar by default so the D-pad, navigation keys, and volume controls all fit on a single screen (tap to expand, preference persisted; desktop layout unchanged).
+- Added background activity launch (BAL) guards when opening/uninstalling apps while Accessibility is off and BB Cast is in the background, set the app search input to `16px` to prevent iOS Safari focus zoom, preserved aspect ratio when rendering non-square app icons, and added single-line ellipsis for long saved-file paths on desktop.
 
 ### [1.1.6] - 2026-12-27
 

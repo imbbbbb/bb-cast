@@ -265,17 +265,13 @@ class ServerService : Service() {
             Remote.setMode(Remote.Mode.STANDARD)
             call.json(JSONObject())
         }
-        // 推送：先为一批文件请求电视确认（最多等 60 秒），再逐个上传。文件名只用于显示（自动还原微信附加的 .apk.1 后缀）
+        // 推送：先为一批文件请求电视确认（最多等 60 秒），再逐个上传；安装包自动安装，普通文件落盘到 Download/BBCast/
         post("/api/push") {
             val arr = JSONObject(call.receiveText()).getJSONArray("files")
             val files = (0 until arr.length()).map { arr.getJSONObject(it) }
-                .map {
-                    val name = it.getString("name").substringAfterLast('/').substringAfterLast('\\')
-                        .replace(Regex("(\\.apk)(?:\\.\\d+|\\(\\d+\\))+$", RegexOption.IGNORE_CASE), "$1")
-                    name to it.getLong("size")
-                }
-            if (files.isEmpty() || files.any { !it.first.endsWith(".apk", ignoreCase = true) || it.second <= 0 }) {
-                call.json(JSONObject().put("reason", call.text(Msg(R.string.push_apk_only))), HttpStatusCode.BadRequest)
+                .map { Pushes.sanitizeFileName(it.getString("name")) to it.getLong("size") }
+            if (files.isEmpty() || files.any { it.second <= 0 }) {
+                call.json(JSONObject().put("reason", call.text(Msg(R.string.push_empty_file))), HttpStatusCode.BadRequest)
                 return@post
             }
             when (val r = Pushes.request(files, call.attributes[DeviceKey])) {
@@ -310,6 +306,29 @@ class ServerService : Service() {
             val composing = call.request.queryParameters["composing"] == "1"
             val text = call.receiveText()
             call.textResult { it.text(text, composing) }
+        }
+        get("/api/apps") {
+            val list = withContext(Dispatchers.IO) { Apps.listJson(ctx) }
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondText(list.toString(), ContentType.Application.Json)
+        }
+        get("/api/apps/{pkg}/icon") {
+            val pkg = call.parameters["pkg"]!!
+            val png = withContext(Dispatchers.IO) { Apps.icon(ctx, pkg) }
+            if (png == null) {
+                call.respondText("找不到应用", status = HttpStatusCode.NotFound)
+                return@get
+            }
+            call.response.header(HttpHeaders.CacheControl, "max-age=3600")
+            call.respondBytes(png, ContentType.Image.PNG)
+        }
+        post("/api/apps/{pkg}/open") {
+            val (ok, msg) = withContext(Dispatchers.Main) { Apps.open(ctx, call.parameters["pkg"]!!) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(msg)))
+        }
+        post("/api/apps/{pkg}/uninstall") {
+            val (ok, msg) = withContext(Dispatchers.Main) { Apps.uninstall(ctx, call.parameters["pkg"]!!) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(msg)))
         }
         get("/api/screenshot") {
             val a11y = BbAccessibilityService.instance

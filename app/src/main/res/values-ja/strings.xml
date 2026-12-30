@@ -161,7 +161,6 @@
     <string name="pair_denied">許可されていません</string>
     <string name="via_qr">QR コード</string>
     <string name="via_tv">テレビで許可</string>
-    <string name="push_apk_only">.apk ファイルのみ受信できます</string>
     <string name="notif_channel">Web サービス</string>
     <string name="notif_running">BB Cast は実行中です</string>
     <string name="net_wired">有線ネットワーク</string>
@@ -362,4 +361,18 @@
     <string name="push_abi_64_on_32">64 ビット専用のため、この 32 ビットテレビにはインストールできません</string>
     <string name="push_abi_32_on_64">32 ビット専用のため、この 64 ビット専用テレビにはインストールできません</string>
     <string name="push_abi_mismatch">非対応アーキテクチャ（%1$s のみ）</string>
+    <string name="push_empty_file">空のファイルは送信できません</string>
+    <string name="push_prompt_many_files">%1$d 件のファイルを受信しますか？</string>
+    <string name="push_prompt_many_items">%1$d 件の項目を受信しますか？</string>
+    <string name="push_prompt_accept_file">受信</string>
+    <string name="push_save_failed">保存に失敗しました：%1$s</string>
+    <string name="push_saved_to">%1$s に保存しました</string>
+    <string name="push_split_empty">分割パッケージ内に APK が見つかりません</string>
+    <string name="push_split_mixed_pkg">分割パッケージ内の APK のアプリが一致しません</string>
+    <string name="push_split_unsupported">このテレビは分割 APK のインストールに非対応です。単体 APK をお使いください</string>
+    <string name="apps_not_found">アプリが見つかりません</string>
+    <string name="apps_uninstall_self">BB Cast 自体はアンインストールできません</string>
+    <string name="apps_uninstall_system">システムアプリはアンインストールできません</string>
+    <string name="apps_uninstall_shown">テレビにアンインストール確認を表示しました</string>
+    <string name="apps_need_a11y_or_fg">ユーザー補助がオフで BB Cast が前面にないためテレビ画面を開けません。テレビで BB Cast を開くかユーザー補助をオンにしてください</string>
 </resources>

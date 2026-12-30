@@ -35,6 +35,8 @@ data class TvState(
     val peers: List<Peers.Peer>,
     /** 本机支持的 ABI 列表（如 arm64-v8a、armeabi-v7a），网页据此提示并在上传前拦截不兼容架构的安装包 */
     val abis: List<String>,
+    /** 已安装应用列表变更版本号，网页应用页据此按需无闪烁刷新 */
+    val appsGen: Int,
 ) {
     data class FeatureStatus(val id: String, val name: String, val state: Checks.State, val note: String)
 
@@ -47,6 +49,7 @@ data class TvState(
         // 安卓 API 级别：网页据此区分“不支持截屏”（安卓 11 以下）和“暂不能截屏”（无障碍没开）
         .put("sdk", android.os.Build.VERSION.SDK_INT)
         .put("abis", JSONArray(abis))
+        .put("appsGen", appsGen)
         .put("imeIsOurs", imeIsOurs)
         .put("imeName", imeName)
         .put("accessibilityOn", accessibilityOn)
@@ -84,6 +87,7 @@ data class TvState(
                 RemoteStatus(Remote.mode(), ctx.getString(Remote.mode().label), Remote.connecting, Remote.error?.text(ctx)),
                 Peers.list(),
                 android.os.Build.SUPPORTED_ABIS.asList(),
+                Apps.generation,
             )
         }
     }

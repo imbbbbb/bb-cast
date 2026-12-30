@@ -11,7 +11,7 @@ const $$ = s => document.querySelectorAll(s);
 // 地址里的 p 指定起始页：电视键盘页的二维码带 p=input，从别的电视切过来时带切换前所在的页。
 // authorize 会清掉地址栏里的 #，先读出来
 const hashPage = new URLSearchParams(location.hash.slice(1)).get('p');
-const startPage = ['upload', 'input', 'remote'].includes(hashPage) ? hashPage : null;
+const startPage = ['upload', 'input', 'remote', 'apps'].includes(hashPage) ? hashPage : null;
 
 // ---------- 授权 ----------
 const gate = $('#gate');
@@ -48,13 +48,11 @@ const deskQuery = matchMedia('(min-width: 900px) and (pointer: fine)');
 const isDesk = () => deskQuery.matches;
 const tpad = $('#tpad');
 const fileInput = $('#file');
-// 手机/平板/触屏端不设 accept：Android WebView 的 FileChooserParams 白名单不含 .apk（设 octet-stream 会反向排斥 .apk 导致置灰），
-// iOS 上第三方 App 注册的自定义 .apk UTI 也可能不归属 public.data；移除 accept 让各端走系统根通配（*/* / public.item），由前端与电视端双重校验
 const syncLayout = () => {
   document.body.classList.toggle('desk', isDesk());
   tpad.dataset.hint = t(isDesk() ? 'touch_desk_hint' : 'touch_hint');
-  if (isDesk() && !(navigator.maxTouchPoints > 0)) fileInput.accept = '.apk,application/vnd.android.package-archive';
-  else fileInput.removeAttribute('accept');
+  // 支持任意安装包（.apk/.apks/.xapk/.apkm）与普通文件，统一不设 accept 过滤
+  fileInput.removeAttribute('accept');
 };
 deskQuery.addEventListener('change', syncLayout);
 syncLayout();
@@ -62,6 +60,20 @@ syncLayout();
 let page;
 let rmode = 'keys';
 let ws = null;
+const SHOT_OPEN = 'bbcast-shot-open';
+let shotOpen = localStorage.getItem(SHOT_OPEN) === '1';
+function syncShotCol() {
+  $('#shotCol').classList.toggle('collapsed', !shotOpen);
+  $('#shotToggle').setAttribute('aria-expanded', String(shotOpen));
+  $('#shotToggleLabel').textContent = !tv ? '' : !shotOk() ? t('shot_collapse_unavail') : t(shotOpen ? 'shot_collapse' : 'shot_expand');
+}
+$('#shotToggle').onclick = () => {
+  shotOpen = !shotOpen;
+  localStorage.setItem(SHOT_OPEN, shotOpen ? '1' : '0');
+  syncShotCol();
+  if (shotOpen && !lastShot && shotOk()) shoot();
+};
+
 function go(p) {
   const wasRemote = page === 'remote';
   page = p;
@@ -71,8 +83,9 @@ function go(p) {
   if (rmode === 'touch' && p !== (wasRemote ? 'remote' : '')) {
     ws?.send({ type: 'mouse', op: p === 'remote' ? 'open' : 'close' });
   }
-  // 电脑版遥控页常驻截屏大图，进来先截一张
-  if (p === 'remote' && !lastShot && shotOk()) shoot();
+  // 电脑版常驻截屏大图，手机版仅在已展开时自动截屏
+  if (p === 'remote' && !lastShot && shotOk() && (isDesk() || shotOpen)) shoot();
+  if (p === 'apps') loadApps();
 }
 $$('[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
 
@@ -108,7 +121,7 @@ const shotOk = () => feature('shot')?.state === 'OK';
 
 function renderTitle() {
   const name = tv?.name ?? t('side_tv');
-  $('#title').textContent = { upload: t('title_upload', name), input: t('nav_input'), remote: t('title_remote', name) }[page];
+  $('#title').textContent = { upload: t('title_upload', name), input: t('nav_input'), remote: t('title_remote', name), apps: t('title_apps', name) }[page];
 }
 
 function render() {
@@ -153,6 +166,7 @@ function render() {
   $('#volNum').textContent = tv.muted ? t('k_mute') : tv.volume;
   // 不能截屏时去掉刷新、查看大图这些入口；安卓 11 以下是永久不支持，无障碍没开是暂时的
   $('#shotMeta').hidden = $('#shotHint').hidden = !shotOk();
+  syncShotCol();
   if (!shotOk() && !shotUrl) {
     const span = document.createElement('span');
     span.append(tv.sdk < 30 ? t('shot_unsupported') : t('shot_unavailable'), document.createElement('br'), feature('shot').note);
@@ -172,8 +186,9 @@ function render() {
   renderPushes();
   renderInput();
   renderPeers();
-  // 打开页面时还没收到状态，不知道能不能截屏；收到后补截第一张
-  if (page === 'remote' && !lastShot && shotOk()) shoot();
+  if (page === 'apps' && appsLoaded && tv.appsGen !== lastAppsGen) loadApps(true);
+  // 打开页面时还没收到状态，不知道能不能截屏；收到后补截第一张（手机版仅在展开态）
+  if (page === 'remote' && !lastShot && shotOk() && (isDesk() || shotOpen)) shoot();
 }
 
 ws = connect(
@@ -531,16 +546,45 @@ ta.addEventListener('compositionend', () => { composing = false; sync(); });
 ta.addEventListener('input', () => { if (!composing) sync(); });
 
 const RECENT = 'bbcast-recent';
+const PINNED = 'bbcast-pinned';
 let recent = JSON.parse(localStorage.getItem(RECENT) ?? '[]');
+let pinned = JSON.parse(localStorage.getItem(PINNED) ?? '[]');
+function togglePin(val) {
+  if (pinned.includes(val)) {
+    pinned = pinned.filter(x => x !== val);
+    // 取消固定时退回最近发送顶部，防止手滑误删长文本
+    recent = [val, ...recent.filter(x => x !== val)].slice(0, 5);
+  } else {
+    pinned = [val, ...pinned].slice(0, 20);
+    recent = recent.filter(x => x !== val);
+  }
+  localStorage.setItem(RECENT, JSON.stringify(recent));
+  localStorage.setItem(PINNED, JSON.stringify(pinned));
+  renderRecent();
+}
+function textRow(val, isPinned) {
+  const row = document.createElement('div');
+  row.className = 'titem';
+  const b = document.createElement('button');
+  b.className = 'txt';
+  b.textContent = val;
+  b.onclick = () => { ta.value = val; sync(); };
+  const star = document.createElement('button');
+  star.className = 'pin' + (isPinned ? ' on' : '');
+  star.setAttribute('aria-label', t(isPinned ? 'unpin_text' : 'pin_text'));
+  star.title = t(isPinned ? 'unpin_text' : 'pin_text');
+  star.innerHTML = '<svg class="ic"><use href="#i-star"/></svg>';
+  star.onclick = () => togglePin(val);
+  row.append(b, star);
+  return row;
+}
 function renderRecent() {
-  const box = $('#recent');
-  box.replaceChildren(...recent.map(t => {
-    const b = document.createElement('button');
-    b.textContent = t;
-    b.onclick = () => { ta.value = t; sync(); };
-    return b;
-  }));
-  $('#recentTitle').hidden = !recent.length;
+  const pinnedSet = new Set(pinned);
+  const shownRecent = recent.filter(x => !pinnedSet.has(x));
+  $('#pinned').replaceChildren(...pinned.map(v => textRow(v, true)));
+  $('#pinnedTitle').hidden = !pinned.length;
+  $('#recent').replaceChildren(...shownRecent.map(v => textRow(v, false)));
+  $('#recentTitle').hidden = !shownRecent.length;
 }
 renderRecent();
 $('#clearRecent').onclick = () => { recent = []; localStorage.removeItem(RECENT); renderRecent(); };
@@ -552,9 +596,11 @@ function commit() {
   queueText(() => text(value, false));
   // 密码框的内容不保存
   if (tv.input.password) return;
-  recent = [value, ...recent.filter(t => t !== value)].slice(0, 3);
-  localStorage.setItem(RECENT, JSON.stringify(recent));
-  renderRecent();
+  if (!pinned.includes(value)) {
+    recent = [value, ...recent.filter(x => x !== value)].slice(0, 5);
+    localStorage.setItem(RECENT, JSON.stringify(recent));
+    renderRecent();
+  }
 }
 $('#send').onclick = commit;
 $('#tEnter').onclick = () => { commit(); queueText(() => key('ENTER')); };
@@ -611,14 +657,15 @@ function day(time) {
 // 与电视端 Ui.appColors 一致
 const color = name => [...name].reduce((h, c) => h + c.charCodeAt(0), 0) % 6;
 
-// 兼容微信接收 APK 时自动附加的数字后缀（如 foo.apk.1、foo.apk.1.1），还原为真实 .apk 文件名
-const apkName = name => name.replace(/(\.apk)(?:\.\d+|\(\d+\))+$/i, '$1');
+// 兼容微信接收安装包时自动附加的数字后缀（如 foo.apk.1、foo.apks(1)），还原为真实扩展名
+const pkgName = name => name.replace(/(\.(?:apk|apks|xapk|apkm))(?:\.\d+|\(\d+\))+$/i, '$1');
+const isSingleApk = name => /\.apk$/i.test(name);
+const isSplitPkg = name => /\.(?:apks|xapk|apkm)$/i.test(name);
 
 const KNOWN_ABIS = ['arm64-v8a', 'armeabi-v7a', 'armeabi', 'x86_64', 'x86', 'mips64', 'mips', 'riscv64'];
 
-// 只读 APK 末尾的 ZIP 中央目录（几十 KB），毫秒级提取 lib/<架构>/*.so，不把整个大包读进内存；
-// 非标 ZIP 或异常时返回 null 放行，交由电视端兜底校验，绝不误杀有效安装包
-async function readApkAbis(file) {
+// 只读 ZIP 末尾中央目录（几十 KB），毫秒级扫描条目名，不把整个大包读进内存；非标 ZIP 返回 null 放行
+async function readZipEntryNames(file) {
   try {
     const tailLen = Math.min(file.size, 65557);
     if (tailLen < 22) return null;
@@ -651,7 +698,7 @@ async function readApkAbis(file) {
     const cd = new DataView(cdBuf);
     const bytes = new Uint8Array(cdBuf);
     const dec = new TextDecoder();
-    const found = new Set();
+    const names = [];
     let pos = 0;
     while (pos + 46 <= cd.byteLength) {
       if (cd.getUint32(pos, true) !== 0x02014b50) break;
@@ -660,21 +707,49 @@ async function readApkAbis(file) {
       const commentLen = cd.getUint16(pos + 32, true);
       const s = pos + 46;
       if (s + nameLen > cd.byteLength) break;
-      if (nameLen >= 10 && bytes[s] === 0x6c && bytes[s + 1] === 0x69 && bytes[s + 2] === 0x62 && bytes[s + 3] === 0x2f &&
-          bytes[s + nameLen - 3] === 0x2e && bytes[s + nameLen - 2] === 0x73 && bytes[s + nameLen - 1] === 0x6f) {
-        const rel = dec.decode(bytes.subarray(s + 4, s + nameLen));
-        const slash = rel.indexOf('/');
-        if (slash > 0 && rel.indexOf('/', slash + 1) < 0) {
-          const abi = rel.slice(0, slash);
-          if (KNOWN_ABIS.includes(abi)) found.add(abi);
-        }
-      }
+      names.push(dec.decode(bytes.subarray(s, s + nameLen)));
       pos = s + nameLen + extraLen + commentLen;
     }
-    return KNOWN_ABIS.filter(a => found.has(a));
+    return names;
   } catch {
     return null;
   }
+}
+
+async function readApkAbis(file) {
+  const names = await readZipEntryNames(file);
+  if (!names) return null;
+  const found = new Set();
+  for (const name of names) {
+    if (!name.startsWith('lib/') || !name.endsWith('.so')) continue;
+    const slash = name.indexOf('/', 4);
+    if (slash <= 4 || name.indexOf('/', slash + 1) >= 0) continue;
+    const abi = name.slice(4, slash);
+    if (KNOWN_ABIS.includes(abi)) found.add(abi);
+  }
+  return KNOWN_ABIS.filter(a => found.has(a));
+}
+
+// 分包（.apks/.xapk/.apkm）：仅当子 APK 文件名明确包含 ABI 标识时前置拦截，拿不准的放行交由电视端实测
+const SPLIT_ABI_PATTERNS = [
+  ['arm64-v8a', /(?:^|[._-])arm64[_-]v8a(?=[._-]|$)/i],
+  ['armeabi-v7a', /(?:^|[._-])armeabi[_-]v7a(?=[._-]|$)/i],
+  ['x86_64', /(?:^|[._-])x86[_-]64(?=[._-]|$)/i],
+  ['x86', /(?:^|[._-])x86(?=[._-]|$)/i],
+  ['riscv64', /(?:^|[._-])riscv64(?=[._-]|$)/i],
+];
+async function readSplitAbis(file) {
+  const names = await readZipEntryNames(file);
+  if (!names) return null;
+  const found = new Set();
+  for (const raw of names) {
+    if (raw.startsWith('__MACOSX/') || !/\.apk$/i.test(raw)) continue;
+    const stem = raw.slice(raw.lastIndexOf('/') + 1, -4);
+    for (const [abi, re] of SPLIT_ABI_PATTERNS) {
+      if (re.test(stem)) { found.add(abi); break; }
+    }
+  }
+  return found.size ? KNOWN_ABIS.filter(a => found.has(a)) : null;
 }
 
 function checkApkAbi(apkAbis, tvAbis) {
@@ -688,29 +763,32 @@ function checkApkAbi(apkAbis, tvAbis) {
 
 async function addFiles(files) {
   pushHint.textContent = '';
-  const apks = [];
+  const batch = [];
   // 按当前电视最新推送记录的时间锚定本地拦截项顺序，既让刚被拦下的文件排在最上面，又不受手机与电视时钟偏差影响
   const baseTime = tv?.pushes?.[0]?.time ?? 0;
   for (const f of files) {
-    const name = apkName(f.name);
-    if (!/\.apk$/i.test(name)) {
-      rejected.unshift({ name: f.name, size: '', small: t('not_apk_small', f.name), status: t('not_apk'), sortTime: baseTime + (++rejectSeq) * 1e-4 });
+    const name = pkgName(f.name);
+    if (f.size <= 0) {
+      rejected.unshift({ name: f.name, size: '', small: t('empty_file_small', f.name), status: t('empty_file'), sortTime: baseTime + (++rejectSeq) * 1e-4 });
       continue;
     }
-    const mismatch = checkApkAbi(await readApkAbis(f), tv?.abis);
-    if (mismatch) {
-      rejected.unshift({ name, size: mb(f.size), ...mismatch, sortTime: baseTime + (++rejectSeq) * 1e-4 });
-      continue;
+    if (isSingleApk(name) || isSplitPkg(name)) {
+      const abis = isSingleApk(name) ? await readApkAbis(f) : await readSplitAbis(f);
+      const mismatch = checkApkAbi(abis, tv?.abis);
+      if (mismatch) {
+        rejected.unshift({ name, size: mb(f.size), ...mismatch, sortTime: baseTime + (++rejectSeq) * 1e-4 });
+        continue;
+      }
     }
-    apks.push({ file: f, name });
+    batch.push({ file: f, name });
   }
   renderPushes();
-  if (!apks.length) return;
-  const r = await api('/api/push', { method: 'POST', body: JSON.stringify({ files: apks.map(a => ({ name: a.name, size: a.file.size })) }) });
+  if (!batch.length) return;
+  const r = await api('/api/push', { method: 'POST', body: JSON.stringify({ files: batch.map(a => ({ name: a.name, size: a.file.size })) }) });
   const body = await r.json();
   // 电视拒绝时记录里会写“电视已拒绝”；弹不出确认、空间不足等没有记录，在这里说明
   if (!r.ok) { pushHint.textContent = body.reason; return; }
-  body.ids.forEach((id, i) => { mine.add(id); queue.push({ id, file: apks[i].file }); });
+  body.ids.forEach((id, i) => { mine.add(id); queue.push({ id, file: batch[i].file }); });
   next();
 }
 
@@ -753,19 +831,20 @@ function renderPushes() {
   for (const p of tv?.pushes ?? []) {
     const pct = progress[p.id];
     const uploading = pct !== undefined;
-    // 已安装：能打开的显示大小和时间；没有桌面入口、已卸载的显示原因
-    const ok = p.status === 'INSTALLED' && p.action === 'OPEN';
-    const status = uploading ? t('uploading', pct) : ok ? day(p.time) : p.note;
+    const saved = p.status === 'SAVED';
+    // 已安装（可打开）或普通文件已保存：绿色对勾
+    const ok = (p.status === 'INSTALLED' && p.action === 'OPEN') || saved;
+    const status = uploading ? t('uploading', pct) : saved ? p.note : ok ? day(p.time) : p.note;
     rows.push({
       ...p, sortTime: p.time, pct, status, size: mb(p.size),
-      small: ok ? `${mb(p.size)} · ${day(p.time)}` : status,
+      small: saved ? `${mb(p.size)} · ${p.note}` : ok ? `${mb(p.size)} · ${day(p.time)}` : status,
       cls: p.status === 'FAILED' ? 'bad' : ok ? 'ok' : '',
-      end: p.status === 'FAILED' ? 'xc' : p.status === 'INSTALLED' && p.action !== 'NONE' ? 'checkc' : '',
+      end: p.status === 'FAILED' ? 'xc' : (saved || (p.status === 'INSTALLED' && p.action !== 'NONE')) ? 'checkc' : '',
       cancel: mine.has(p.id) && (p.status === 'QUEUED' || p.status === 'UPLOADING'),
     });
   }
   rows.sort((a, b) => b.sortTime - a.sortTime);
-  $('#pushHead').hidden = !rejected.length && !(tv?.pushes ?? []).some(p => p.status === 'INSTALLED' || p.status === 'FAILED');
+  $('#pushHead').hidden = !rejected.length && !(tv?.pushes ?? []).some(p => p.status === 'INSTALLED' || p.status === 'SAVED' || p.status === 'FAILED');
   $('#files').replaceChildren(...rows.map(r => {
     const el = document.createElement('div');
     el.className = 'row ' + r.cls;
@@ -812,4 +891,120 @@ window.addEventListener('drop', e => {
   addFiles([...e.dataTransfer.files]);
 });
 
+// ---------- 应用 ----------
+let apps = [];
+let appsSig = '';
+let lastAppsGen = -1;
+let appsLoaded = false;
+let appsLoading = false;
+let appFilter = 'user';
+let armedUninstall = null; // { pkg, btn, timer }
+const appsHint = $('#appsHint');
+const appSearch = $('#appSearch');
+
+function clearUninstallArm() {
+  if (!armedUninstall) return;
+  clearTimeout(armedUninstall.timer);
+  armedUninstall.btn.classList.remove('arm');
+  armedUninstall.btn.textContent = t('uninstall');
+  armedUninstall = null;
+}
+
+async function loadApps(silent = false) {
+  if (appsLoading) return;
+  appsLoading = true;
+  if (!silent && !appsLoaded) $('#appsList').innerHTML = `<div class="empty">${t('apps_loading')}</div>`;
+  try {
+    const r = await api('/api/apps');
+    if (!r.ok) throw new Error(await r.text());
+    const next = await r.json();
+    const sig = JSON.stringify(next);
+    lastAppsGen = tv?.appsGen ?? lastAppsGen;
+    const changed = sig !== appsSig || !appsLoaded;
+    apps = next;
+    appsSig = sig;
+    appsLoaded = true;
+    if (!silent) appsHint.textContent = '';
+    if (changed) renderApps();
+  } catch (e) {
+    if (!silent) appsHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
+  } finally {
+    appsLoading = false;
+  }
+}
+
+function renderApps() {
+  clearUninstallArm();
+  const q = appSearch.value.trim().toLowerCase();
+  const filtered = apps.filter(a => (appFilter === 'all' || !a.system) &&
+    (!q || a.name.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q)));
+  if (!filtered.length) {
+    const div = document.createElement('div');
+    div.className = 'empty';
+    div.textContent = t(q ? 'apps_no_match' : 'apps_empty');
+    $('#appsList').replaceChildren(div);
+    return;
+  }
+  const tq = tokenQuery();
+  $('#appsList').replaceChildren(...filtered.map(a => {
+    const row = document.createElement('div');
+    row.className = 'approw';
+    const img = document.createElement('img');
+    img.className = 'apimg';
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = `/api/apps/${encodeURIComponent(a.pkg)}/icon?${tq}`;
+    const mid = document.createElement('span');
+    mid.style.minWidth = '0';
+    const b = document.createElement('b');
+    b.textContent = a.name;
+    const sm = document.createElement('small');
+    const meta = [];
+    if (a.version) meta.push('v' + a.version);
+    if (a.system) meta.push(t('apps_system_tag'));
+    meta.push(a.pkg);
+    sm.textContent = meta.join(' · ');
+    mid.append(b, sm);
+    const end = document.createElement('span');
+    end.className = 'end';
+    end.append(button(t('open'), 'obtn', () => appAction(a.pkg, 'open')));
+    if (!a.system && !a.self) {
+      const ubtn = button(t('uninstall'), 'obtn danger', () => {
+        if (armedUninstall?.pkg === a.pkg) {
+          clearUninstallArm();
+          appAction(a.pkg, 'uninstall');
+          return;
+        }
+        clearUninstallArm();
+        ubtn.classList.add('arm');
+        ubtn.textContent = t('uninstall_confirm');
+        armedUninstall = { pkg: a.pkg, btn: ubtn, timer: setTimeout(clearUninstallArm, 3000) };
+      });
+      end.append(ubtn);
+    }
+    row.append(img, mid, end);
+    return row;
+  }));
+}
+
+async function appAction(pkg, action) {
+  appsHint.textContent = '';
+  try {
+    const r = await api(`/api/apps/${encodeURIComponent(pkg)}/${action}`, { method: 'POST' });
+    const body = await r.json();
+    appsHint.textContent = body.result;
+  } catch (e) {
+    appsHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
+  }
+}
+
+$$('[data-appfilter]').forEach(b => b.onclick = () => {
+  appFilter = b.dataset.appfilter;
+  for (const x of $$('[data-appfilter]')) x.setAttribute('aria-selected', String(x.dataset.appfilter === appFilter));
+  renderApps();
+});
+appSearch.addEventListener('input', renderApps);
+$('#appsRefresh').onclick = () => loadApps(false);
+
+syncShotCol();
 go(startPage ?? (isDesk() ? 'upload' : 'remote'));

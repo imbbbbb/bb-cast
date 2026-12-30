@@ -57,16 +57,22 @@ await p.waitForFunction(v => document.querySelector('#volNum').textContent !== v
 ok((await p.textContent('#volNum')) !== v0, `音量 + 后页面数字 ${v0} → ${await p.textContent('#volNum')}`);
 await p.tap('[data-key=VOL_DOWN]');
 
-// 截屏：手机版遥控面板顶部常驻截屏，进来自动截一张；“查看大图 / 存储”打开大图
+// 截屏：手机版遥控面板默认收起为一屏可用（方向盘、返回/主页、音量都在首屏内）；点顶部条展开并加载截屏，“查看大图 / 存储”打开大图
+ok(await p.isVisible('#shotToggle') && !(await p.isVisible('#bigshot')), '手机遥控页默认收起截屏，释放首屏空间');
+const inOneScreen = await p.evaluate(() => document.querySelector('#vol').getBoundingClientRect().bottom <= innerHeight);
+ok(inOneScreen, '收起截屏后方向盘、功能键与音量全部在手机一屏内可见');
+await p.tap('#shotToggle');
 await p.waitForSelector('#bigshot img', { timeout: 5000 }).catch(() => {});
-ok(!!(await p.$('#bigshot img')), '手机遥控面板顶部自动显示电视画面');
+ok(!!(await p.$('#bigshot img')), '点“电视画面”展开后自动显示截屏');
 await p.screenshot({ path: `${OUT}/phone-remote.png` });
 await p.tap('#viewShot');
 ok(await p.isVisible('#sheetShot img') && (await p.getAttribute('#save', 'download') ?? '').endsWith('.jpg'), '“查看大图 / 存储”打开大图，可以存储');
 await p.screenshot({ path: `${OUT}/phone-shot.png` });
 await p.tap('#mask', { position: { x: 20, y: 20 } });
+await p.tap('#shotToggle');
+ok(!(await p.isVisible('#bigshot')), '再次点击可收起截屏');
 
-// 打字键切到输入；输入面板（电视停在 BB Cast 主界面，没有输入框）
+// 打字键切到输入；输入面板（电视停在 BB Cast 主界面，没有输入框）+ 常用文本收藏
 await p.tap('#toInput');
 ok(await p.isVisible('#p-input'), '“打字”键切到输入面板，页面没有刷新');
 await p.fill('#text', 'bbcast');
@@ -77,16 +83,47 @@ await p.tap('#send');
 await sleep(800);
 ok((await p.inputValue('#text')) === '', '“发送”后手机输入框清空');
 ok((await p.textContent('#recent')).includes('bbcast'), '最近发送里有刚发的文字');
+await p.tap('#recent .pin');
+ok((await p.textContent('#pinned')).includes('bbcast'), '点星标后固定到“常用”');
+await p.fill('#text', 'temp-text');
+await p.tap('#send');
+await sleep(500);
+await p.tap('#clearRecent');
+ok((await p.textContent('#pinned')).includes('bbcast') && !(await p.isVisible('#recentTitle')), '清空最近发送不会删除“常用”收藏');
+await p.tap('#pinned .pin');
+ok(!(await p.isVisible('#pinnedTitle')) && (await p.textContent('#recent')).includes('bbcast'), '取消固定时退回最近发送顶部，防手滑丢失');
+await p.tap('#recent .pin');
 await p.screenshot({ path: `${OUT}/phone-input.png` });
 
-// 上传：手机端不设 accept 防止 Android WebView 白名单与 iOS 自定义 UTI 将 .apk 置灰，静态资源带 no-cache；显示电视架构提示；非 APK 直接拒绝
+// 应用页：列出可启动应用、真实图标、搜索与筛选（BB Cast 自身不可卸载，搜索框字号 ≥ 16px 防止 iOS Safari 自动缩放）
+await p.tap('.pseg [data-page=apps]');
+await p.waitForSelector('#appsList .approw', { timeout: 5000 });
+const searchFont = await p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#appSearch')).fontSize));
+ok(searchFont >= 16, `应用搜索框字号 ${searchFont}px ≥ 16px，避免 iOS Safari 自动缩放`);
+const appsCheck = await p.evaluate(() => {
+  const rows = [...document.querySelectorAll('#appsList .approw')];
+  const self = rows.find(r => r.textContent.includes('com.bbcast.tv'));
+  return { count: rows.length, hasSelf: !!self, selfUninstall: !!self?.querySelector('.danger') };
+});
+ok(appsCheck.count > 0 && appsCheck.hasSelf && !appsCheck.selfUninstall, `应用页加载了 ${appsCheck.count} 个用户应用，BB Cast 自身无卸载按钮`);
+const iconRes = await fetch(`${BASE}/api/apps/com.bbcast.tv/icon?t=${encodeURIComponent(token)}`);
+ok(iconRes.status === 200 && (iconRes.headers.get('content-type') ?? '').includes('image/png'), '应用图标接口返回 HTTP 200 image/png');
+await p.fill('#appSearch', 'com.bbcast.tv');
+ok((await p.locator('#appsList .approw').count()) === 1, '应用搜索按包名精准过滤');
+await p.fill('#appSearch', '');
+await p.screenshot({ path: `${OUT}/phone-apps.png` });
+
+// 上传：不设 accept 过滤（支持安装包与普通文件），静态资源带 no-cache，图标与 darkreader-lock 就位，显示电视架构提示，空文件本地拦截
 await p.tap('.pseg [data-page=upload]');
 ok((await p.getAttribute('#file', 'accept')) === null, '手机版文件选择不设 accept 过滤');
 ok((await fetch(`${BASE}/web/app.js`)).headers.get('cache-control') === 'no-cache', '网页静态资源返回 Cache-Control: no-cache');
+const webIcon = await fetch(`${BASE}/web/icon.png`);
+ok(webIcon.status === 200 && (webIcon.headers.get('content-type') ?? '').includes('image/png'), '站点图标 /web/icon.png 返回 HTTP 200 image/png');
+ok(!!(await p.$('meta[name="darkreader-lock"]')), '网页声明 darkreader-lock 防止暗黑扩展二次反色');
 ok(await p.isVisible('#tvArch') && /64 位|32 位|架构/.test(await p.textContent('#tvArch')), `上传页显示电视架构提示：${await p.textContent('#tvArch')}`);
-writeFileSync(`${OUT}/note.txt`, 'hello');
-await p.setInputFiles('#file', [`${OUT}/note.txt`]);
-ok((await p.textContent('.row small')).includes('note.txt 不是 APK'), '非 APK 文件被拒绝并提示文件名');
+writeFileSync(`${OUT}/empty.txt`, '');
+await p.setInputFiles('#file', [`${OUT}/empty.txt`]);
+ok((await p.textContent('.row small')).includes('empty.txt 是空文件'), '空文件被本地拦截并提示文件名');
 await p.screenshot({ path: `${OUT}/phone-upload.png` });
 
 // ---------- 电脑版（同一令牌） ----------
@@ -97,20 +134,20 @@ await d.goto(`${BASE}/`);
 await d.waitForSelector('#app:not([hidden])');
 await d.waitForFunction(() => document.querySelector('.side .tvname').textContent !== '');
 ok(await d.isVisible('.side') && await d.isVisible('#p-upload'), '电脑版：左侧栏，默认停在“上传”');
-ok((await d.getAttribute('#file', 'accept')) === '.apk,application/vnd.android.package-archive', '纯电脑版文件选择保留精准 .apk 过滤');
+ok((await d.getAttribute('#file', 'accept')) === null, '电脑版同样支持选择安装包与普通文件（无 accept 限制）');
 await d.screenshot({ path: `${OUT}/desk-upload.png` });
 
-// 整窗拖入文件
+// 整窗拖入文件（用空文件测交互，不弹电视确认）
 const dt = await d.evaluateHandle(() => {
   const t = new DataTransfer();
-  t.items.add(new File([new Uint8Array(1024)], 'drag.txt'));
+  t.items.add(new File([], 'drag.txt'));
   return t;
 });
 await d.dispatchEvent('main', 'dragenter', { dataTransfer: dt });
 ok(await d.isVisible('#dropmask'), '拖入文件时整窗显示“松开即可上传”');
 await d.dispatchEvent('main', 'drop', { dataTransfer: dt });
 await d.waitForSelector('.row', { timeout: 3000 });
-ok((await d.textContent('.row b')) === 'drag.txt', '拖到窗口任意位置即交给上传（这里用非 APK，不弹电视确认）');
+ok((await d.textContent('.row b')) === 'drag.txt', '拖到窗口任意位置即交给上传');
 
 await d.click('.side [data-page=input]');
 await d.screenshot({ path: `${OUT}/desk-input.png` });

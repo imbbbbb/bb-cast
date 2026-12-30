@@ -23,7 +23,7 @@ for (const lang of langs) {
     const ctx = await browser.newContext({ ...opts, locale: lang });
     await ctx.addInitScript(t => localStorage.setItem('bbcast-token', t), token);
     const p = await ctx.newPage();
-    for (const page of ['upload', 'input', 'remote']) {
+    for (const page of ['upload', 'input', 'remote', 'apps']) {
       // 只改 # 后面的部分浏览器不会重新加载，先到空白页
       await p.goto('about:blank');
       await p.goto(`${BASE}/#p=${page}`);

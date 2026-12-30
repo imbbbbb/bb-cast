@@ -301,7 +301,7 @@ class MainActivity : Activity() {
         val focused = currentFocus?.tag
         pushes.removeAllViews()
         emptyPushes.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        val clearable = list.any { it.status == Pushes.Status.INSTALLED || it.status == Pushes.Status.FAILED }
+        val clearable = list.any { it.status == Pushes.Status.INSTALLED || it.status == Pushes.Status.SAVED || it.status == Pushes.Status.FAILED }
         // 焦点在“清除记录”上、按完后按钮消失时，焦点回到“打不开”
         if (!clearable && clearPushes.hasFocus()) findViewById<View>(R.id.btnHelp).requestFocus()
         clearPushes.visibility = if (clearable) View.VISIBLE else View.INVISIBLE
@@ -341,6 +341,7 @@ class MainActivity : Activity() {
             })
             val icon = when (p.status) {
                 Pushes.Status.INSTALLED -> if (p.action == Pushes.Action.NONE) null else Ui.icon(this, R.drawable.ic_checkc, Ui.DOT_OK)
+                Pushes.Status.SAVED -> Ui.icon(this, R.drawable.ic_checkc, Ui.DOT_OK)
                 Pushes.Status.FAILED -> Ui.icon(this, R.drawable.ic_xc, Ui.DOT_ERROR)
                 else -> Ui.icon(this, R.drawable.ic_pulse, 0xFF8E8E93.toInt())
             }
