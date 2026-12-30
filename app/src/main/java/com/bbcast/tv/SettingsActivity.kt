@@ -167,31 +167,34 @@ class SettingsActivity : Activity() {
 
     /** 左侧导航项：target 是本页里的某一页；open 打开另一个界面（自检、重新引导） */
     private fun addNav(target: Page?, icon: Int, colors: IntArray, title: String, value: String, open: (() -> Unit)? = null) {
+        val current = target != null && target == page
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(Ui.dp(context, 10f), Ui.dp(context, 8f), Ui.dp(context, 10f), Ui.dp(context, 8f))
+            setPadding(Ui.dp(context, 8f), Ui.dp(context, 8f), Ui.dp(context, 12f), Ui.dp(context, 8f))
             setBackgroundResource(R.drawable.bg_item)
             isFocusable = true
             tag = "nav/${target ?: title}"
-            // 当前所在的页用浅底标出（设计稿 .nv.sel），获得焦点时由 bg_item 提亮
-            if (target == page) foreground = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = Ui.dp(context, 10f).toFloat()
-                setColor(0x14FFFFFF)
-            }
             setOnClickListener { if (open != null) open() else if (target != page) show(target!!) }
         }
+        // 当前所在页用左侧 3dp 绿色圆角指示条标出，不再画整行灰框，避免与遥控器焦点框重叠形成双光标
+        row.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = Ui.dp(context, 99f).toFloat()
+                setColor(if (current) Ui.DOT_OK else Color.TRANSPARENT)
+            }
+        }, LinearLayout.LayoutParams(Ui.dp(this, 3f), Ui.dp(this, 18f)).apply { marginEnd = Ui.dp(this@SettingsActivity, 8f) })
         row.addView(ImageView(this).apply {
             setImageResource(icon)
             background = Ui.square(context, colors, 7f)
             setPadding(Ui.dp(context, 5f), Ui.dp(context, 5f), Ui.dp(context, 5f), Ui.dp(context, 5f))
         }, LinearLayout.LayoutParams(Ui.dp(this, 25f), Ui.dp(this, 25f)))
-        row.addView(Ui.text(this, title, 13f, 0xFFF5F5F7.toInt(), medium = true),
+        row.addView(Ui.text(this, title, 13f, if (current) 0xFFF5F5F7.toInt() else 0xFFD1D1D6.toInt(), bold = current, medium = !current),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(this@SettingsActivity, 11f) })
         row.addView(Ui.text(this, value, 10.5f, 0xFF8E8E93.toInt()))
         Ui.scaleOnFocus(row)
         nav.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            if (nav.childCount > 0) topMargin = Ui.dp(this@SettingsActivity, 3f)
+            if (nav.childCount > 0) topMargin = Ui.dp(this@SettingsActivity, 4f)
         })
     }
 
@@ -200,11 +203,11 @@ class SettingsActivity : Activity() {
     /** 设计稿“打开 IP 控制”：三步卡片，菜单路径按索尼安卓 12 实测；第三步直接填密钥 */
     private fun buildIrcc() {
         title(getString(R.string.ircc_title), getString(R.string.ircc_sub))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
         row.addView(step("1", getString(R.string.ircc_step1), getString(R.string.ircc_step1_path)), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         row.addView(step("2", getString(R.string.mode_ircc), getString(R.string.ircc_step2_path)),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = Ui.dp(this@SettingsActivity, 13f) })
-        val third = step("3", getString(R.string.ircc_step3), getString(R.string.ircc_step3_sub))
+        val third = step("3", getString(R.string.ircc_step3), getString(R.string.ircc_step3_sub)).apply { clipChildren = false; clipToPadding = false }
         val psk = EditText(this).apply {
             setText(Ircc.psk(context))
             hint = getString(R.string.ircc_psk_hint)
@@ -213,8 +216,7 @@ class SettingsActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFF5F5F7.toInt())
             setHintTextColor(0xFF636366.toInt())
-            setBackgroundResource(R.drawable.bg_card)
-            isActivated = true
+            setBackgroundResource(R.drawable.bg_input)
             setPadding(Ui.dp(context, 10f), Ui.dp(context, 8f), Ui.dp(context, 10f), Ui.dp(context, 8f))
             // 按密码类输入框处理：BB Cast 键盘自动切英文，远程输入时不记录、不进“最近发送”
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
@@ -236,6 +238,8 @@ class SettingsActivity : Activity() {
         irccStatus = RemotePane.statusView(this).also { pane.addView(it, Ui.wrap(this, top = 17f)) }
         pane.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
             addView(Ui.button(this@SettingsActivity, getString(R.string.btn_tv_settings)) { startActivity(Intent(Settings.ACTION_SETTINGS)) })
             addView(Ui.button(this@SettingsActivity, getString(R.string.btn_save_connect)) { save() }, Ui.wrap(this@SettingsActivity, start = 10f))
         }, Ui.wrap(this, top = 13f))
@@ -291,6 +295,8 @@ class SettingsActivity : Activity() {
         updateButton = Ui.button(this, getString(R.string.update_now)) { Update.download(this) }
         pane.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
             addView(checkButton)
             addView(updateButton, Ui.wrap(this@SettingsActivity, start = 10f))
             addView(auto, Ui.wrap(this@SettingsActivity, start = 10f))
@@ -340,6 +346,8 @@ class SettingsActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
             setPadding(Ui.dp(context, 11f), Ui.dp(context, 9f), Ui.dp(context, 11f), Ui.dp(context, 9f))
         }
         val computer = d.name.startsWith("Mac") || d.name.startsWith("Windows")

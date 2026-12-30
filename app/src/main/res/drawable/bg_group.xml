@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设计稿 .grp：设置页里的分组底；可选中时获得焦点提亮 -->
+<!-- 设置页分组底 / 重新生成二维码：获焦时统一纯白外框 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
             <corners android:radius="15dp" />
             <solid android:color="#29FFFFFF" />
+            <stroke android:width="2dp" android:color="#FFFFFFFF" />
         </shape>
     </item>
     <item>

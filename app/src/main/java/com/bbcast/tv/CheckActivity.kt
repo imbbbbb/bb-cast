@@ -137,6 +137,8 @@ class CheckActivity : Activity() {
     private fun addCard(groups: List<Checks.Group>) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             background = GradientDrawable().apply {
                 cornerRadius = Ui.dp(context, 15f).toFloat()
                 setColor(0x0FFFFFFF)

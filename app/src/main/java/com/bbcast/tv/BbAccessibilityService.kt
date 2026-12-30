@@ -463,6 +463,8 @@ class BbAccessibilityService : AccessibilityService() {
                     val modal = LinearLayout(ctx).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_HORIZONTAL
+                        clipChildren = false
+                        clipToPadding = false
                         background = android.graphics.drawable.GradientDrawable().apply {
                             cornerRadius = dp(23f).toFloat()
                             setColor(0xFF2C2C30.toInt())

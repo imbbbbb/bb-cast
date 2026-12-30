@@ -130,5 +130,8 @@ export default {
   apps_no_match: "No matching apps",
   apps_system_tag: "System",
   uninstall: "Uninstall",
-  uninstall_confirm: "Confirm?",
+  uninstall_dlg_title: "Uninstall \"{0}\"?",
+  uninstall_dlg_note: "{0} · Confirm to open Android's uninstall dialog on the TV",
+  shot_share_save: "Save / Share",
+  shot_ios_tip: "Long-press the image above to Save to Photos or share; tap Save to download to Files",
 };

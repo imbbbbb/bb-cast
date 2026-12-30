@@ -130,5 +130,8 @@ export default {
   apps_no_match: "没有匹配的应用",
   apps_system_tag: "系统",
   uninstall: "卸载",
-  uninstall_confirm: "确认？",
+  uninstall_dlg_title: "卸载“{0}”？",
+  uninstall_dlg_note: "{0} · 确认后将在电视上弹出系统卸载确认",
+  shot_share_save: "存储 / 分享",
+  shot_ios_tip: "长按上方画面可直接“存储到照片”或转发，点“存储”下载到“文件”",
 };

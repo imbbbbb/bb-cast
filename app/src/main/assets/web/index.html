@@ -39,6 +39,7 @@
   /* ---------- 通用部件 ---------- */
   .pbtn { display: block; width: 100%; min-height: 46px; border-radius: 14px; padding: 12px; font-size: 15px; font-weight: 600; background: var(--blue); color: #fff; text-align: center; text-decoration: none; }
   .pbtn.g { background: var(--fill); }
+  .pbtn.danger { background: var(--red); color: #fff; }
   .pbtn:active { filter: brightness(1.15); }
   .wbtn { border-radius: 10px; padding: 7px 16px; min-height: 34px; font-size: 13px; font-weight: 600; background: rgba(255,255,255,.1); }
   .wbtn.p { background: var(--blue); color: #fff; }
@@ -136,8 +137,12 @@
   .approw small { display: block; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
   .approw .end { display: flex; align-items: center; gap: 8px; }
   .obtn.danger { background: rgba(255,69,58,.14); color: #ff6961; }
-  .obtn.danger.arm { background: var(--red); color: #fff; }
   .empty { text-align: center; color: var(--ink3); font-size: 13.5px; padding: 28px 12px; }
+  .dlg-wrap { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; padding: 24px; pointer-events: none; }
+  .dlg { width: 100%; max-width: 340px; background: #1c1c1e; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+  .dlg h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+  .dlg p { margin: 0 0 6px; font-size: 13px; color: var(--ink3); line-height: 1.5; word-break: break-all; }
+  .shot-tip { font-size: 12px; color: var(--ink3); text-align: center; line-height: 1.45; }
 
   /* 遥控 */
   .pad { position: relative; margin: 6px auto 4px; width: 220px; height: 220px; border-radius: 50%; background: var(--fill); flex: none; }
@@ -435,9 +440,21 @@
 <div class="mask" id="mask" hidden></div>
 <div class="sheet" id="sheet" hidden>
   <div class="grab"></div>
-  <a class="shot" id="sheetShot" target="_blank"><span data-i18n="shooting">正在截屏…</span></a>
+  <div class="shot" id="sheetShot"><span data-i18n="shooting">正在截屏…</span></div>
   <div class="meta"><span class="num" id="sheetTime"></span><span data-i18n="shot_black">版权视频会是黑屏</span></div>
+  <div class="shot-tip" id="shotSaveTip" hidden data-i18n="shot_ios_tip">长按上方画面可直接“存储到照片”或转发，点“存储”下载到“文件”</div>
   <div class="row2"><a class="pbtn g" id="save" data-i18n="save">存储</a><button class="pbtn" id="again" data-i18n="shoot_again">再截一张</button></div>
+</div>
+
+<div class="dlg-wrap" id="confirmDlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgNote"></p>
+    <div class="row2">
+      <button class="pbtn g" id="dlgCancel" data-i18n="cancel">取消</button>
+      <button class="pbtn danger" id="dlgOk" data-i18n="uninstall">卸载</button>
+    </div>
+  </div>
 </div>
 
 <div class="dropmask" id="dropmask" hidden data-i18n="drop_release">松开即可上传</div>

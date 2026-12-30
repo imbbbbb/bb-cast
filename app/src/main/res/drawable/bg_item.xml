@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 列表行（设计稿 .it）：获得焦点时浅色底 + 放大，不加外圈，与图标按钮一致 -->
+<!-- 列表行（设置左侧导航、自检可点击行）：全屏唯一白色焦点框，14dp 大圆角 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
-            <corners android:radius="10dp" />
+            <corners android:radius="14dp" />
             <solid android:color="#29FFFFFF" />
+            <stroke android:width="2dp" android:color="#FFFFFFFF" />
         </shape>
     </item>
     <item><color android:color="#00000000" /></item>

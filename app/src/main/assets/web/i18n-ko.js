@@ -130,5 +130,8 @@ export default {
   apps_no_match: "일치하는 앱이 없습니다",
   apps_system_tag: "시스템",
   uninstall: "삭제",
-  uninstall_confirm: "확인?",
+  uninstall_dlg_title: "\"{0}\" 앱을 삭제할까요?",
+  uninstall_dlg_note: "{0} · 확인하면 TV에 안드로이드 시스템 삭제 확인 창이 표시됩니다",
+  shot_share_save: "저장 / 공유",
+  shot_ios_tip: "위 이미지를 길게 눌러 '사진에 저장' 또는 공유할 수 있습니다. '저장'은 파일 앱에 저장됩니다",
 };

@@ -309,6 +309,8 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                clipToPadding = false
                 setPadding(0, Ui.dp(context, 7f), 0, Ui.dp(context, 7f))
             }
             row.addView(TextView(this).apply {

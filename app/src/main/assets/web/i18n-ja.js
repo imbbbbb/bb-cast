@@ -130,5 +130,8 @@ export default {
   apps_no_match: "一致するアプリがありません",
   apps_system_tag: "システム",
   uninstall: "削除",
-  uninstall_confirm: "確認？",
+  uninstall_dlg_title: "「{0}」をアンインストールしますか？",
+  uninstall_dlg_note: "{0} · 確認後、テレビにシステムのアンインストール確認画面が表示されます",
+  shot_share_save: "保存 / 共有",
+  shot_ios_tip: "上の画像を長押しすると「写真に保存」や共有ができます。「保存」は「ファイル」に保存されます",
 };

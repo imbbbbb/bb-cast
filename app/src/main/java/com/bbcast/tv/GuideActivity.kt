@@ -61,14 +61,20 @@ class GuideActivity : Activity() {
         next = Ui.button(this, "") { if (singleStep) finish() else if (index == Setup.count - 1) done() else show(index + 1) }
         column.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
             addView(prev)
             addView(next, Ui.wrap(this@GuideActivity, start = 10f))
         }, Ui.wrap(this))
         // 获得焦点的按钮放大 4%，贴边的按钮会被父布局裁掉一截
         content.clipChildren = false
+        content.clipToPadding = false
         column.clipChildren = false
+        column.clipToPadding = false
         setContentView(FrameLayout(this).apply {
             setBackgroundResource(R.drawable.bg_screen)
+            clipChildren = false
+            clipToPadding = false
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         })
         singleStep = intent.hasExtra("step")

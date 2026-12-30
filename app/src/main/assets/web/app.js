@@ -457,7 +457,22 @@ document.addEventListener('keydown', e => {
 
 // ---------- 截屏 ----------
 let shotUrl = null;
+let shotBlob = null;
+let shotFileName = '';
 let lastShot = 0;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canShareImage = blob => {
+  try {
+    return !!blob && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [new File([blob], 's.jpg', { type: 'image/jpeg' })] });
+  } catch { return false; }
+};
+const blobToDataUrl = blob => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = reject;
+  r.readAsDataURL(blob);
+});
 async function shoot() {
   // 连续截屏间隔不短于 1 秒，防止误连点
   if (Date.now() - lastShot < 1000) return;
@@ -466,15 +481,22 @@ async function shoot() {
   try {
     const r = await api('/api/screenshot');
     if (!r.ok) throw new Error(await r.text());
+    const blob = await r.blob();
     if (shotUrl) URL.revokeObjectURL(shotUrl);
-    shotUrl = URL.createObjectURL(await r.blob());
+    shotBlob = blob;
+    shotUrl = URL.createObjectURL(blob);
+    // iOS Safari 长按 data:image/jpeg 图片才能可靠弹出“存储到照片”与转发菜单（blob: 常失败或只共享链接文本）
+    const sheetSrc = isIOS ? await blobToDataUrl(blob) : shotUrl;
     const time = new Date().toLocaleTimeString(LANG, { hour12: false });
+    shotFileName = `${t('shot_file')}-${time.replace(/:/g, '')}.jpg`;
     $('#bigshot').innerHTML = `<img src="${shotUrl}" alt="${t('tv_screen')}"><span class="tm num">${time}<span class="desk-only"> · ${t('tap_refresh')}</span></span>`;
-    $('#sheetShot').innerHTML = `<img src="${shotUrl}" alt="${t('tv_screen')}">`;
-    $('#sheetShot').href = shotUrl;
+    $('#sheetShot').innerHTML = `<img src="${sheetSrc}" alt="${t('tv_screen')}">`;
     $('#sheetTime').textContent = time;
     $('#save').href = shotUrl;
-    $('#save').download = `${t('shot_file')}-${time.replace(/:/g, '')}.jpg`;
+    $('#save').download = shotFileName;
+    const shareOk = canShareImage(blob);
+    $('#save').textContent = t(shareOk ? 'shot_share_save' : 'save');
+    $('#shotSaveTip').hidden = !isIOS || shareOk;
   } catch (e) {
     const msg = t('shot_failed', e instanceof TypeError ? t('disconnected') : e.message);
     const big = document.createElement('span');
@@ -488,12 +510,37 @@ async function shoot() {
   }
 }
 $('#bigshot').onclick = () => shotOk() && shoot();
-function sheet(open) { $('#sheet').hidden = $('#mask').hidden = !open; }
+$('#save').onclick = async e => {
+  if (!shotBlob || !canShareImage(shotBlob)) return;
+  e.preventDefault();
+  try {
+    await navigator.share({ files: [new File([shotBlob], shotFileName, { type: 'image/jpeg' })] });
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      // 分享接口异常时回退普通下载
+      const a = document.createElement('a');
+      a.href = shotUrl;
+      a.download = shotFileName;
+      a.click();
+    }
+  }
+};
+let pendingUninstall = null;
+function syncMask() { $('#mask').hidden = $('#sheet').hidden && $('#confirmDlg').hidden; }
+function sheet(open) { $('#sheet').hidden = !open; syncMask(); }
+function closeConfirm() { pendingUninstall = null; $('#confirmDlg').hidden = true; syncMask(); }
 // 手机版：看大图、存储
 $('#viewShot').onclick = () => { if (shotUrl) sheet(true); else if (shotOk()) { sheet(true); shoot(); } };
 $('#again').onclick = shoot;
-$('#mask').onclick = () => sheet(false);
+$('#mask').onclick = () => { sheet(false); closeConfirm(); };
 $('.grab').onclick = () => sheet(false);
+$('#dlgCancel').onclick = closeConfirm;
+$('#dlgOk').onclick = () => {
+  const pkg = pendingUninstall;
+  closeConfirm();
+  if (pkg) appAction(pkg, 'uninstall');
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#confirmDlg').hidden) closeConfirm(); });
 
 // ---------- 输入 ----------
 // 输入框里的文字实时显示在电视输入框里（还没上屏，可以继续改）；“发送”才真正上屏
@@ -898,16 +945,15 @@ let lastAppsGen = -1;
 let appsLoaded = false;
 let appsLoading = false;
 let appFilter = 'user';
-let armedUninstall = null; // { pkg, btn, timer }
 const appsHint = $('#appsHint');
 const appSearch = $('#appSearch');
 
-function clearUninstallArm() {
-  if (!armedUninstall) return;
-  clearTimeout(armedUninstall.timer);
-  armedUninstall.btn.classList.remove('arm');
-  armedUninstall.btn.textContent = t('uninstall');
-  armedUninstall = null;
+function openUninstallConfirm(app) {
+  pendingUninstall = app.pkg;
+  $('#dlgTitle').textContent = t('uninstall_dlg_title', app.name);
+  $('#dlgNote').textContent = t('uninstall_dlg_note', app.pkg);
+  $('#confirmDlg').hidden = false;
+  syncMask();
 }
 
 async function loadApps(silent = false) {
@@ -934,7 +980,6 @@ async function loadApps(silent = false) {
 }
 
 function renderApps() {
-  clearUninstallArm();
   const q = appSearch.value.trim().toLowerCase();
   const filtered = apps.filter(a => (appFilter === 'all' || !a.system) &&
     (!q || a.name.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q)));
@@ -968,20 +1013,7 @@ function renderApps() {
     const end = document.createElement('span');
     end.className = 'end';
     end.append(button(t('open'), 'obtn', () => appAction(a.pkg, 'open')));
-    if (!a.system && !a.self) {
-      const ubtn = button(t('uninstall'), 'obtn danger', () => {
-        if (armedUninstall?.pkg === a.pkg) {
-          clearUninstallArm();
-          appAction(a.pkg, 'uninstall');
-          return;
-        }
-        clearUninstallArm();
-        ubtn.classList.add('arm');
-        ubtn.textContent = t('uninstall_confirm');
-        armedUninstall = { pkg: a.pkg, btn: ubtn, timer: setTimeout(clearUninstallArm, 3000) };
-      });
-      end.append(ubtn);
-    }
+    if (!a.system && !a.self) end.append(button(t('uninstall'), 'obtn danger', () => openUninstallConfirm(a)));
     row.append(img, mid, end);
     return row;
   }));

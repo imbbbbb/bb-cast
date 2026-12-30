@@ -10,6 +10,16 @@
 
 ### [Unreleased]
 
+### [1.2.1] - 2026-12-30
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 改进
+- 重塑电视端全局焦点视觉体系：全屏统一为单一 2dp 纯白焦点框（设置左侧栏采用 14dp 大圆角），移除与遥控器焦点冲突的蓝框和灰框；遥控方式生效卡片改用右上角绿色对勾圆标，增强通道生效按钮改用左侧绿点，设置页当前所在菜单改用左侧 3dp 绿色圆角竖条，彻底消除双光标歧义。
+- 全量修复设置页、主界面、自检页、首次引导与推送确认弹窗 7 处父容器缩放裁切问题，使获焦放大的圆角矩形与胶囊按钮完整显示、不再被切平。
+- 网页端「应用」页点击「卸载」改为弹窗二次确认（展示应用名与包名），进一步防止误触打断电视画面。
+- 优化手机端截屏大图保存与分享：移除 `<a>` 链接包裹并在 iOS 上改用内联 `data:image/jpeg`，使 iPhone 长按画面即可直接调用系统「存储到照片 / 转发」菜单；支持文件分享的环境优先调起系统分享面板，其余环境自动回退文件下载。
+
 ### [1.2.0] - 2026-12-30
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -107,6 +117,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.2.1] - 2026-12-30
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Changed
+- Unified TV D-pad focus visuals across all screens: reserved the crisp 2dp white focus ring exclusively for the single focused control (with 14dp rounded corners on the Settings sidebar), replaced competing active blue/gray boxes with a top-right green checkmark badge on the active Remote mode card, a leading green dot on the active Enhanced channel button, and a 3dp green vertical indicator bar for the current Settings page.
+- Disabled child/padding clipping across all TV focus containers (Settings, Main, Self-check, Setup Guide, and confirmation modals) so 1.04x focused pills and rounded cards are never sliced flat.
+- Upgraded web **Apps** uninstall protection to an explicit confirmation modal showing app name and package name before invoking Android's uninstall dialog on the TV.
+- Improved mobile screenshot saving & sharing: removed the `<a>` link wrapper around the enlarged screenshot and switched iOS previews to inline `data:image/jpeg` so long-pressing directly triggers native "Save to Photos" / Share, while using Web Share API files when supported and falling back to file download otherwise.
 
 ### [1.2.0] - 2026-12-30
 

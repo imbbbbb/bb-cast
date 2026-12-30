@@ -130,5 +130,8 @@ export default {
   apps_no_match: "沒有相符的應用",
   apps_system_tag: "系統",
   uninstall: "解除安裝",
-  uninstall_confirm: "確認？",
+  uninstall_dlg_title: "解除安裝「{0}」？",
+  uninstall_dlg_note: "{0} · 確認後將在電視上顯示系統解除安裝確認",
+  shot_share_save: "儲存 / 分享",
+  shot_ios_tip: "長按上方畫面可直接「儲存到照片」或轉發，點「儲存」下載到「檔案」",
 };
