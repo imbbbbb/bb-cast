@@ -89,17 +89,20 @@ class ServerService : Service() {
                 intercept(ApplicationCallPipeline.Call) {
                     // 日志里只记路径不记参数：参数里可能有设备令牌
                     val path = call.request.path()
-                    // Host 必须是本机地址，防止 DNS 重绑定：恶意网页把自己的域名解析到电视 IP 后借浏览器访问
+                    // Host 必须是本机地址或局域网 mDNS 域名（bbcast.local），防止公网 DNS 重绑定
                     val host = call.request.host()
-                    if (host != "localhost" && host != "127.0.0.1" && host !in Net.localIps()) {
+                    if (host != "localhost" && host != "127.0.0.1" && !host.equals(Mdns.HOST, ignoreCase = true) && host !in Net.localIps()) {
                         Diag.log("拒绝请求 $path：Host 不是本机地址")
                         call.respondText("Host 不被允许", status = HttpStatusCode.Forbidden)
                         return@intercept finish()
                     }
                     // 页面外壳和配对接口公开，其余接口和实时连接都要设备令牌。
-                    // WebSocket 无法自定义请求头，所以令牌也可以放在 ?t= 里
+                    // 优先请求头 X-BB-Token，其次 URL 参数 ?t=（WebSocket / 下载）与持久化 Cookie（抗 localStorage 清理）
                     if (path != "/" && !path.startsWith("/web/") && !path.startsWith("/api/pair")) {
-                        val device = Auth.device(call.request.headers["X-BB-Token"] ?: call.request.queryParameters["t"])
+                        val rawToken = call.request.headers["X-BB-Token"]
+                            ?: call.request.queryParameters["t"]
+                            ?: call.request.cookies["bbcast_token"]
+                        val device = Auth.device(rawToken)
                         if (device == null) {
                             call.respondText("未授权", status = HttpStatusCode.Unauthorized)
                             return@intercept finish()
@@ -124,6 +127,7 @@ class ServerService : Service() {
             // 增强模式：开机后 IP 控制、adbd 可能比 BB Cast 晚起来，连不上时重试 2 分钟
             Remote.connect(attempts = 8)
             Peers.start(this)
+            Mdns.start(this)
             // 输入法、无障碍这类系统设置没有统一的变化通知，每 2 秒比较一次，变了就推给所有网页。
             // 局域网里的电视列表也在状态里；电视名或 IP 变了顺带重新注册局域网广播
             scope.launch {
@@ -179,7 +183,10 @@ class ServerService : Service() {
     override fun onDestroy() {
         scope.cancel()
         // 网页服务没起来时局域网发现也没有启动
-        if (server != null) Peers.stop()
+        if (server != null) {
+            Peers.stop()
+            Mdns.stop()
+        }
         server?.stop(500, 1000)
         super.onDestroy()
     }
@@ -204,26 +211,39 @@ class ServerService : Service() {
         webSocket("/ws") {
             Clients.serve(this, call.attributes[DeviceKey], Lang.of(call.request.queryParameters["lang"]))
         }
-        // 扫码：用二维码里的配对码换设备令牌
+        // 扫码：用二维码里的配对码换设备令牌，同时下发 1 年期 Cookie 与前端 localStorage 双重持久化
         post("/api/pair") {
-            val key = JSONObject(call.receiveText()).getString("key")
-            val token = Auth.pairWithKey(key, Clients.describe(call.request.headers[HttpHeaders.UserAgent] ?: ""))
+            val body = JSONObject(call.receiveText())
+            val key = body.getString("key")
+            val cid = body.optString("clientId", "").ifEmpty { call.request.cookies["bbcast_cid"].orEmpty() }
+            val ip = call.request.origin.remoteAddress
+            val token = Auth.pairWithKey(key, Clients.describe(call.request.headers[HttpHeaders.UserAgent] ?: ""), cid, ip)
             if (token == null) call.json(JSONObject().put("reason", call.text(Msg(R.string.pair_qr_expired))), HttpStatusCode.Forbidden)
-            else call.json(JSONObject().put("token", token))
+            else {
+                call.setAuthCookies(token, cid)
+                call.json(JSONObject().put("token", token))
+            }
         }
         // 手动输入地址：请电视上的用户允许，最多等 60 秒
         post("/api/pair/request") {
             val name = Clients.describe(call.request.headers[HttpHeaders.UserAgent] ?: "")
+            val raw = call.receiveText().trim()
+            val cid = (if (raw.startsWith("{")) runCatching { JSONObject(raw).optString("clientId", "") }.getOrDefault("") else "")
+                .ifEmpty { call.request.cookies["bbcast_cid"].orEmpty() }
             // remoteAddress 是对方的 IP；remoteHost 会反查成主机名（模拟器上显示成了 localhost）
-            when (val r = Auth.requestApproval(name, call.request.origin.remoteAddress)) {
-                is Auth.Approval.Allowed -> call.json(JSONObject().put("token", r.token))
+            when (val r = Auth.requestApproval(name, call.request.origin.remoteAddress, cid)) {
+                is Auth.Approval.Allowed -> {
+                    call.setAuthCookies(r.token, cid)
+                    call.json(JSONObject().put("token", r.token))
+                }
                 // denied：电视上拒绝或 60 秒没人操作，网页据此说明（其他原因直接显示）
                 is Auth.Approval.Refused -> call.json(JSONObject().put("reason", call.text(r.reason)).put("denied", r.reason.id == R.string.pair_denied), HttpStatusCode.Forbidden)
             }
         }
-        // 网页打开时用它确认本地保存的令牌是否还有效（设备可能已被移除）
+        // 网页打开时用它确认本地保存或 Cookie 里的令牌是否还有效（设备可能已被移除），顺带回传 token 供 Cookie 恢复 localStorage
         get("/api/whoami") {
-            call.json(JSONObject().put("name", call.attributes[DeviceKey].name))
+            val d = call.attributes[DeviceKey]
+            call.json(JSONObject().put("name", d.name).put("token", d.token))
         }
         get("/api/state") {
             call.json(withContext(Dispatchers.IO) { Checks.json(ctx) })
@@ -359,6 +379,13 @@ class ServerService : Service() {
 
     private suspend fun ApplicationCall.json(o: JSONObject, status: HttpStatusCode = HttpStatusCode.OK) =
         respondText(o.toString(), ContentType.Application.Json, status)
+
+    private fun ApplicationCall.setAuthCookies(token: String, cid: String) {
+        response.cookies.append(name = "bbcast_token", value = token, maxAge = 31536000L, path = "/", extensions = mapOf("SameSite" to "Lax"))
+        if (cid.isNotEmpty()) {
+            response.cookies.append(name = "bbcast_cid", value = cid, maxAge = 31536000L, path = "/", extensions = mapOf("SameSite" to "Lax"))
+        }
+    }
 
     /** 按网页的语言生成文字：网页每个请求都带 X-BB-Lang（web/i18n.js） */
     private fun ApplicationCall.text(msg: Msg) = msg.text(Lang.ctx(this@ServerService, Lang.of(request.headers["X-BB-Lang"])))

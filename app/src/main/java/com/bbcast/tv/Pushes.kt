@@ -23,6 +23,7 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -901,6 +902,12 @@ object Pushes {
         p.status = Status.INSTALLED
         p.note = NO_NOTE
         cleanupFiles(p.id)
+        if (p.pkg != app.packageName) {
+            Handler(Looper.getMainLooper()).post {
+                val lctx = Lang.ctx(app, Lang.app(app))
+                Toast.makeText(lctx, lctx.getString(R.string.push_installed_toast, p.name), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun fail(p: Push, reason: Msg) {

@@ -10,6 +10,19 @@
 
 ### [Unreleased]
 
+### [1.3.0] - 2026-12-31
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- 内置纯 Kotlin 轻量 mDNS 响应器并支持 PWA：局域网内可直接访问 `http://bbcast.local:6688`，并可将网页添加到手机主屏幕以固定入口，不受电视局域网 IP 变更影响；主界面 IP 下方新增 `bbcast.local:6688` 低调提示。
+- 推送应用安装完成后，在电视端弹出轻量 `已安装 <应用名>` Toast 提示（自身升级除外）。
+
+#### 改进
+- 修复扫码授权无法记住已连接设备的问题并新增唯一设备去重：二维码配对参数由 `#k=` 改为 `?k=`（兼容 iOS Safari「此连接不安全」拦截页不丢参数，入页即清理地址栏）；新增 1 年期 `bbcast_token` / `bbcast_cid` Cookie 与 `localStorage` 双重持久化；按持久 `clientId` 与离线同 `(设备名, IP)` 自动覆盖旧记录，不再在「已授权设备」中堆积重复项。
+- 重构「设置 › 关于」界面：顶部改为左右对齐栏，版本号旁内联展示更新状态（手动检查无新版时补充轻量 Toast 反馈），右侧提供唯一智能更新按钮（合并检查、下载与重试），默认启动自动检查且不遮挡主界面二维码；底部精简为单个项目官网二维码卡片（扫一扫或系统相机均可直接打开）。
+- 优化自检页资源展示：将内存项改为真实的**系统内存**（`已用 / 总量 GB`），诊断 JSON 同时保留 `ramUsedMB`、`ramMB` 与本应用 `appPssMB`；将 CPU 项明确标注为**本应用 CPU**并附带设备核心数。
+
 ### [1.2.1] - 2026-12-30
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -117,6 +130,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.3.0] - 2026-12-31
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- Built-in pure-Kotlin mDNS responder (`bbcast.local`) and PWA manifest support: access the TV web UI at `http://bbcast.local:6688` and add it to your phone's Home Screen so it keeps working even if the TV's LAN IP changes; shows a subtle `bbcast.local:6688` hint below the IP on the TV home screen.
+- Added a lightweight `Installed <App>` Toast notification on the TV when a pushed app finishes installing (skipped for self-updates).
+
+#### Changed
+- Fixed QR pairing session loss and added unique device deduplication: switched QR URLs from `#k=` to `?k=` (survives iOS Safari's HTTP warning interstitial, stripped immediately via `history.replaceState`), added 1-year `bbcast_token` / `bbcast_cid` Cookie + `localStorage` dual persistence, and deduplicated re-pairings by `clientId` or offline `(name, lastIp)` so devices never pile up as duplicates.
+- Redesigned **Settings › About**: top header now aligns app/version/inline update status on the left with a single smart update button on the right (check / download / retry; auto-checks on launch with non-intrusive home-screen banner and lightweight Toast when already up to date), and simplified the bottom card to a single project website QR code scannable with any camera or QR scanner.
+- Clarified **Self-check** resource metrics: replaced process-only memory with real TV **System memory** (`used / total GB`, while keeping `appPssMB` alongside `ramUsedMB`/`ramMB` in exported diagnostics) and renamed CPU to **App CPU** with device core count.
 
 ### [1.2.1] - 2026-12-30
 

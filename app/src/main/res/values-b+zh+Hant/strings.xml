@@ -76,8 +76,8 @@
     <string name="chk_bg_confirm">背景確認</string>
     <string name="chk_last_crash">上次當機</string>
     <string name="chk_crash_note">%1$s · 已記入診斷</string>
-    <string name="chk_mem">記憶體佔用</string>
-    <string name="chk_cpu">CPU 佔用</string>
+    <string name="chk_mem">系統記憶體</string>
+    <string name="chk_cpu">本應用 CPU</string>
     <string name="chk_clients">已連線</string>
     <string name="chk_clients_n">%1$d 台</string>
     <string name="grp_permissions">權限</string>
@@ -319,8 +319,8 @@
     <string name="btn_regen_qr">重新產生 QR 碼</string>
     <string name="set_about">關於</string>
     <string name="about_version">版本 %1$s</string>
-    <string name="about_contact">聯絡作者</string>
-    <string name="about_contact_note">手機掃描在 Telegram 聯絡 · 問題回報請在 GitHub 提 Issue</string>
+    <string name="about_site_title">專案主頁與意見回饋</string>
+    <string name="about_site_note">掃碼查看文件、原始碼與聯絡作者（掃一掃或相機皆可）</string>
     <string name="update_available">有新版本 %1$s</string>
     <string name="update_now">更新</string>
     <string name="update_downloading">正在下載新版本 %1$s · %2$d%%</string>
@@ -328,11 +328,8 @@
     <string name="update_checking">正在檢查新版本…</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_check">檢查更新</string>
-    <string name="update_auto_on">自動檢查新版本：開</string>
-    <string name="update_auto_off">自動檢查新版本：關</string>
-    <string name="update_note">開啟 BB Cast 時會從專案官網或 GitHub 讀取最新版本號，不傳送任何裝置資訊；關閉自動檢查後不會存取外網。</string>
     <string name="update_from">線上更新</string>
-    <string name="update_guide_note">BB Cast 每次開啟會檢查新版本（存取專案官網或 GitHub），可以在 設定 › 關於 裡關閉</string>
+    <string name="update_guide_note">BB Cast 啟動時會檢查新版本（僅存取專案官網或 GitHub，不傳送裝置資訊）</string>
     <string name="upd_err_network">連不上更新伺服器</string>
     <string name="upd_err_format">版本資訊格式不對</string>
     <string name="upd_err_size">檔案大小不對</string>
@@ -375,4 +372,11 @@
     <string name="apps_uninstall_system">無法解除安裝系統預載應用程式</string>
     <string name="apps_uninstall_shown">已在電視上顯示解除安裝確認</string>
     <string name="apps_need_a11y_or_fg">無障礙未開啟且 BB Cast 不在前景，無法在電視上開啟；請先在電視上打開 BB Cast 或開啟無障礙</string>
+    <string name="chk_cpu_val">%1$s · %2$d 核</string>
+    <string name="main_mdns_hint">或前往 %1$s</string>
+    <string name="push_installed_toast">已安裝 %1$s</string>
+    <string name="update_checking_btn">正在檢查…</string>
+    <string name="update_to_ver">更新至 %1$s</string>
+    <string name="update_downloading_btn">下載中 %1$d%%</string>
+    <string name="update_retry_btn">重試更新</string>
 </resources>

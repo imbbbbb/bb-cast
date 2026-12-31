@@ -76,8 +76,8 @@
     <string name="chk_bg_confirm">Background confirm</string>
     <string name="chk_last_crash">Last crash</string>
     <string name="chk_crash_note">%1$s · Logged to diagnostics</string>
-    <string name="chk_mem">Memory usage</string>
-    <string name="chk_cpu">CPU usage</string>
+    <string name="chk_mem">System memory</string>
+    <string name="chk_cpu">App CPU</string>
     <string name="chk_clients">Connected</string>
     <string name="chk_clients_n">%1$d device(s)</string>
     <string name="grp_permissions">Permissions</string>
@@ -319,8 +319,8 @@
     <string name="btn_regen_qr">Regenerate QR code</string>
     <string name="set_about">About</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_contact">Contact the author</string>
-    <string name="about_contact_note">Scan with your phone for Telegram · Report issues on GitHub</string>
+    <string name="about_site_title">Website &amp; feedback</string>
+    <string name="about_site_note">Scan with your camera or any QR scanner for docs, source, and contact</string>
     <string name="update_available">New version %1$s</string>
     <string name="update_now">Update</string>
     <string name="update_downloading">Downloading %1$s · %2$d%%</string>
@@ -328,11 +328,8 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_latest">You\'re up to date</string>
     <string name="update_check">Check for updates</string>
-    <string name="update_auto_on">Auto-check: On</string>
-    <string name="update_auto_off">Auto-check: Off</string>
-    <string name="update_note">When BB Cast opens, it reads the latest version number from the project site or GitHub and sends no device information. Turn auto-check off and BB Cast never goes online.</string>
     <string name="update_from">Online update</string>
-    <string name="update_guide_note">BB Cast checks for new versions when it opens (via the project site or GitHub). You can turn this off in Settings › About.</string>
+    <string name="update_guide_note">BB Cast checks for updates on launch (via the project site or GitHub, sending no device info).</string>
     <string name="upd_err_network">Can\'t reach the update server</string>
     <string name="upd_err_format">Invalid version info</string>
     <string name="upd_err_size">File size doesn\'t match</string>
@@ -375,4 +372,11 @@
     <string name="apps_uninstall_system">System apps cannot be uninstalled</string>
     <string name="apps_uninstall_shown">Uninstall confirmation shown on TV</string>
     <string name="apps_need_a11y_or_fg">Accessibility is off and BB Cast is not in the foreground; open BB Cast on the TV or enable Accessibility first</string>
+    <string name="chk_cpu_val">%1$s · %2$d cores</string>
+    <string name="main_mdns_hint">or open %1$s</string>
+    <string name="push_installed_toast">Installed %1$s</string>
+    <string name="update_checking_btn">Checking…</string>
+    <string name="update_to_ver">Update to %1$s</string>
+    <string name="update_downloading_btn">Downloading %1$d%%</string>
+    <string name="update_retry_btn">Retry update</string>
 </resources>

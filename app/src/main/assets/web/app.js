@@ -9,9 +9,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
 // 地址里的 p 指定起始页：电视键盘页的二维码带 p=input，从别的电视切过来时带切换前所在的页。
-// authorize 会清掉地址栏里的 #，先读出来
-const hashPage = new URLSearchParams(location.hash.slice(1)).get('p');
-const startPage = ['upload', 'input', 'remote', 'apps'].includes(hashPage) ? hashPage : null;
+// authorize 会清掉地址栏里的参数，先读出来
+const startParam = new URLSearchParams(location.search).get('p') ?? new URLSearchParams(location.hash.slice(1)).get('p');
+const startPage = ['upload', 'input', 'remote', 'apps'].includes(startParam) ? startParam : null;
 
 // ---------- 授权 ----------
 const gate = $('#gate');

@@ -44,7 +44,7 @@ const qr = new URL(sh(`java -cp ${jar} ${new URL('./QrDecode.java', import.meta.
 const browser = await engine.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-CN' });
 const p = await ctx.newPage();
-await p.goto(`${BASE}/${qr.hash}`);
+await p.goto(`${BASE}/${qr.search || qr.hash}`);
 await p.waitForSelector('#app:not([hidden])');
 const token = await p.evaluate(() => localStorage.getItem('bbcast-token'));
 await p.tap('.pseg [data-page=upload]');

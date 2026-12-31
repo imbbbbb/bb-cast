@@ -22,7 +22,7 @@ await sleep(2000);
 sh(`adb exec-out screencap -p > ${OUT}/tv-qr.png`);
 const jar = sh(`find ${process.env.HOME}/.gradle/caches/modules-2 -name core-3.5.4.jar | head -1`);
 const qr = new URL(sh(`java -cp ${jar} ${new URL('./QrDecode.java', import.meta.url).pathname} ${OUT}/tv-qr.png`));
-const scanUrl = `${BASE}/${qr.hash}`;
+const scanUrl = `${BASE}/${qr.search || qr.hash}`;
 
 const browser = await engine.launch();
 // 电视端的遥控指令记录（/api/state 的 keys，每行“时间 按键 方式 耗时 …”），用来确认按键真的到了电视

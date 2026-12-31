@@ -9,13 +9,21 @@ import java.security.SecureRandom
 
 /**
  * 设备授权：
- * - 二维码网址带配对码（#k=…），扫码的设备用它换取设备令牌，直接可用；
+ * - 二维码网址带配对码（?k=…，兼容旧 #k=…），扫码的设备用它换取设备令牌，直接可用；
  * - 手动输入地址的设备，在电视上弹窗由用户允许；
- * - 网页的接口和实时连接都要带设备令牌；令牌和配对码不写进日志和诊断。
+ * - 同一浏览器通过 clientId 原地更新旧记录，同一离线设备重新扫码也自动去重合并，避免列表无限膨胀；
+ * - 网页的接口和实时连接都要带设备令牌（请求头、参数或 Cookie）；令牌和配对码不写进日志和诊断。
  */
 object Auth {
     /** via：qr 扫码，tv 电视上允许 */
-    data class Device(val token: String, val name: String, val via: String, val added: Long)
+    data class Device(
+        val token: String,
+        val name: String,
+        val via: String,
+        val added: Long,
+        val clientId: String = "",
+        val lastIp: String = "",
+    )
 
     sealed class Approval {
         data class Allowed(val token: String) : Approval()
@@ -45,7 +53,10 @@ object Auth {
                 // 0.13.0 及以前 via 存的是中文（用户数据迁移）
                 val via = when (val v = d.getString("via")) { "扫码" -> "qr"; "电视允许" -> "tv"; else -> v }
                 val name = d.getString("name").also { Privacy.note(it) }
-                devices.add(Device(d.getString("token"), name, via, d.getLong("added")))
+                devices.add(Device(
+                    d.getString("token"), name, via, d.getLong("added"),
+                    d.optString("clientId", ""), d.optString("lastIp", ""),
+                ))
             }
         } else {
             pairingKey = newSecret()
@@ -62,15 +73,15 @@ object Auth {
     @Synchronized
     fun device(token: String?): Device? = if (token == null) null else devices.firstOrNull { equal(it.token, token) }
 
-    /** 扫码：配对码正确就登记为新设备并返回令牌 */
+    /** 扫码：配对码正确就登记为新设备（或更新同设备记录）并返回令牌 */
     @Synchronized
-    fun pairWithKey(key: String, name: String): String? {
+    fun pairWithKey(key: String, name: String, clientId: String = "", ip: String = ""): String? {
         if (!equal(key, pairingKey)) return null
-        return add(name, "qr")
+        return add(name, "qr", clientId, ip)
     }
 
     /** 手动输入地址：在电视上弹窗，最多等 60 秒；请求方中途断开连接时弹窗自动关闭并释放锁 */
-    suspend fun requestApproval(name: String, ip: String): Approval {
+    suspend fun requestApproval(name: String, ip: String, clientId: String = ""): Approval {
         Privacy.note(name)
         synchronized(this) {
             val refused = refusedAt[ip]
@@ -88,7 +99,7 @@ object Auth {
         } ?: return Approval.Refused(Msg(R.string.pair_no_a11y))
         if (!allowed) synchronized(this) { refusedAt[ip] = System.currentTimeMillis() }
         Diag.log("授权请求：$name（$ip）${if (allowed) "已允许" else "未允许"}")
-        return if (allowed) Approval.Allowed(add(name, "tv")) else Approval.Refused(Msg(R.string.pair_denied))
+        return if (allowed) Approval.Allowed(add(name, "tv", clientId, ip)) else Approval.Refused(Msg(R.string.pair_denied))
     }
 
     @Synchronized
@@ -109,13 +120,36 @@ object Auth {
         Diag.log("已重新生成二维码，所有设备需要重新授权")
     }
 
+    /**
+     * 唯一设备去重：
+     * 1. 同 clientId 重新配对时直接替换旧记录；
+     * 2. 无痕浏览等清空存储场景下，若同设备描述 + 同局域网 IP 的旧记录当前离线，也自动替换合并，避免同一手机重复堆积。
+     */
+    internal fun deduplicate(list: MutableList<Device>, name: String, clientId: String, ip: String, isOnline: (String) -> Boolean): List<String> {
+        val dropped = ArrayList<String>()
+        val it = list.iterator()
+        while (it.hasNext()) {
+            val d = it.next()
+            val sameCid = clientId.isNotEmpty() && d.clientId == clientId
+            val sameStaleDevice = ip.isNotEmpty() && d.name == name && d.lastIp == ip && !isOnline(d.token)
+            if (sameCid || sameStaleDevice) {
+                dropped.add(d.token)
+                it.remove()
+            }
+        }
+        return dropped
+    }
+
     @Synchronized
-    private fun add(name: String, via: String): String {
+    private fun add(name: String, via: String, clientId: String, ip: String): String {
         Privacy.note(name)
+        val cid = clientId.take(64).filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        val replaced = deduplicate(devices, name, cid, ip) { Clients.online(it) }
         val token = newSecret()
-        devices.add(Device(token, name, via, System.currentTimeMillis()))
+        devices.add(Device(token, name, via, System.currentTimeMillis(), cid, ip))
         save()
-        Diag.log("新设备已授权：$name（$via）")
+        replaced.forEach { Clients.disconnect(it) }
+        Diag.log("新设备已授权：$name（$via${if (replaced.isNotEmpty()) "，已合并 ${replaced.size} 条旧记录" else ""}）")
         return token
     }
 
@@ -124,6 +158,7 @@ object Auth {
             .put("pairingKey", pairingKey)
             .put("devices", JSONArray(devices.map {
                 JSONObject().put("token", it.token).put("name", it.name).put("via", it.via).put("added", it.added)
+                    .put("clientId", it.clientId).put("lastIp", it.lastIp)
             }))
             .toString())
     }

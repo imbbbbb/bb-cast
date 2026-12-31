@@ -14,7 +14,7 @@ const langs = process.argv.length > 2 ? process.argv.slice(2) : ['zh-CN', 'zh-TW
 sh(`adb exec-out screencap -p > ${OUT}/tv-qr.png`);
 const jar = sh(`find ${process.env.HOME}/.gradle/caches/modules-2 -name core-3.5.4.jar | head -1`);
 const qr = new URL(sh(`java -cp ${jar} ${new URL('./QrDecode.java', import.meta.url).pathname} ${OUT}/tv-qr.png`));
-const { token } = await (await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringify({ key: qr.hash.replace('#k=', '') }) })).json();
+const { token } = await (await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringify({ key: qr.searchParams.get('k') || qr.hash.replace('#k=', '') }) })).json();
 
 const browser = await chromium.launch();
 let failed = 0;

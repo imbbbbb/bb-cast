@@ -10,7 +10,10 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateUtils
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -18,6 +21,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,10 +47,11 @@ class SettingsActivity : Activity() {
     private var remotePane: RemotePane? = null
     private var imeStep: Setup.StepView? = null
     private var irccStatus: TextView? = null
-    /** 关于页的在线升级：状态行和按钮，每秒刷新 */
-    private var updateStatus: TextView? = null
-    private var updateButton: TextView? = null
-    private var checkButton: TextView? = null
+    /** 关于页的在线升级：版本号旁内联状态、可选更新说明、右侧单按钮操作，每秒刷新 */
+    private var aboutVersion: TextView? = null
+    private var updateNotes: TextView? = null
+    private var updateAction: TextView? = null
+    private var manualCheckPending = false
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -90,9 +95,9 @@ class SettingsActivity : Activity() {
         remotePane = null
         imeStep = null
         irccStatus = null
-        updateStatus = null
-        updateButton = null
-        checkButton = null
+        aboutVersion = null
+        updateNotes = null
+        updateAction = null
         when (p) {
             Page.REMOTE -> {
                 title(getString(R.string.stat_remote_mode), getString(R.string.set_remote_sub))
@@ -118,12 +123,13 @@ class SettingsActivity : Activity() {
         remotePane?.render()
         imeStep?.render()
         irccStatus?.let { RemotePane.showStatus(it) }
-        updateStatus?.let { showUpdate(it) }
+        if (aboutVersion != null) showUpdate()
 
         val list = Auth.devices()
         val imeIsOurs = Setup.ime.done(this)
-        val remote = "${Remote.mode()} ${Remote.connecting} ${Remote.error} $imeIsOurs"
-        // 设备、在线状态或遥控状态变了才重建导航和设备列表，避免焦点所在的按钮每秒闪一下
+        val availVer = (Update.state as? Update.State.Available)?.latest?.versionName.orEmpty()
+        val remote = "${Remote.mode()} ${Remote.connecting} ${Remote.error} $imeIsOurs $availVer"
+        // 设备、在线状态、遥控或新版本状态变了才重建导航和设备列表，避免焦点所在的按钮每秒闪一下
         val key = "$page $remote " + list.joinToString { "${it.token}${Clients.online(it.token)}" }
         if (key == shown) return
         shown = key
@@ -144,7 +150,7 @@ class SettingsActivity : Activity() {
             startActivity(Intent(this, CheckActivity::class.java))
         }
         addNav(null, R.drawable.ic_help, Ui.TEAL, getString(R.string.set_reguide), "") { startActivity(Intent(this, GuideActivity::class.java)) }
-        addNav(Page.ABOUT, R.drawable.ic_info, Ui.GRAY, getString(R.string.set_about), "")
+        addNav(Page.ABOUT, R.drawable.ic_info, Ui.GRAY, getString(R.string.set_about), availVer)
 
         if (page == Page.DEVICES) renderDevices(list)
         // 从左侧导航按右键，先到右边页面的第一个可选控件
@@ -257,14 +263,35 @@ class SettingsActivity : Activity() {
 
     // ---------- 关于 ----------
 
-    /** 版本、项目地址和联系作者：二维码在本机生成，不联网 */
+    /** 顶部左右对齐（左侧应用/版本与内联状态/机型，右侧唯一智能更新按钮）；下方精简为单个项目主页二维码卡片 */
     private fun buildAbout() {
         title(getString(R.string.set_about), "")
-        pane.addView(Ui.text(this, "BB Cast", 24f, 0xFFF5F5F7.toInt(), bold = true), Ui.wrap(this, top = 13f))
-        pane.addView(Ui.text(this, getString(R.string.about_version, packageManager.getPackageInfo(packageName, 0).versionName),
-            12f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 2f))
-        pane.addView(Ui.text(this, "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${Checks.aboutArchLabel(this)}",
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(Ui.text(this, "BB Cast", 24f, 0xFFF5F5F7.toInt(), bold = true))
+        aboutVersion = Ui.text(this, "", 12f, 0xFF8E8E93.toInt()).also { info.addView(it, Ui.wrap(this, top = 3f)) }
+        info.addView(Ui.text(this, "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${Checks.aboutArchLabel(this)}",
             11.5f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 4f))
+        header.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = Ui.dp(this@SettingsActivity, 18f)
+        })
+        updateAction = Ui.button(this, getString(R.string.update_check)) { onUpdateAction() }
+        header.addView(updateAction)
+        pane.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = Ui.dp(this@SettingsActivity, 14f)
+        })
+
+        // 有新版本且带更新说明时展示一行简述
+        updateNotes = Ui.text(this, "", 11.5f, 0xFFA1A1A6.toInt()).apply { visibility = View.GONE }
+        pane.addView(updateNotes, Ui.wrap(this, top = 10f))
+
+        // 精简项目主页卡片：宽度与顶部栏对齐，单二维码 + 极简两行文案
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -272,62 +299,94 @@ class SettingsActivity : Activity() {
             setPadding(Ui.dp(context, 15f), Ui.dp(context, 15f), Ui.dp(context, 19f), Ui.dp(context, 15f))
         }
         card.addView(ImageView(this).apply {
-            setImageBitmap(Ui.qr(CONTACT_URL, Ui.dp(context, 96f)))
+            setImageBitmap(Ui.qr(SITE_URL, Ui.dp(context, 92f)))
             background = Ui.square(context, intArrayOf(Color.WHITE, Color.WHITE), 10f)
             setPadding(Ui.dp(context, 6f), Ui.dp(context, 6f), Ui.dp(context, 6f), Ui.dp(context, 6f))
-        }, LinearLayout.LayoutParams(Ui.dp(this, 108f), Ui.dp(this, 108f)))
+        }, LinearLayout.LayoutParams(Ui.dp(this, 104f), Ui.dp(this, 104f)))
         card.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Ui.text(context, getString(R.string.about_contact), 15f, 0xFFF5F5F7.toInt(), bold = true))
-            addView(Ui.text(context, "Telegram · ${CONTACT_URL.removePrefix("https://")}", 12.5f, 0xFF2997FF.toInt()), Ui.wrap(context, top = 4f))
-            addView(Ui.text(context, "GitHub · ${REPO_URL.removePrefix("https://")}  ·  ${SITE_URL.removePrefix("https://")}", 12f, 0xFF2997FF.toInt()), Ui.wrap(context, top = 3f))
-            addView(Ui.text(context, getString(R.string.about_contact_note), 11f, 0xFF8E8E93.toInt()), Ui.wrap(context, top = 5f))
+            addView(Ui.text(context, getString(R.string.about_site_title), 15f, 0xFFF5F5F7.toInt(), bold = true))
+            addView(Ui.text(context, SITE_URL.removePrefix("https://"), 12.5f, 0xFF2997FF.toInt()), Ui.wrap(context, top = 4f))
+            addView(Ui.text(context, getString(R.string.about_site_note), 11f, 0xFF8E8E93.toInt()), Ui.wrap(context, top = 5f))
         }, Ui.wrap(this, start = 17f))
-        pane.addView(card, Ui.wrap(this, top = 19f))
+        pane.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = Ui.dp(this@SettingsActivity, 20f)
+        })
 
-        // 在线升级：当前状态、检查更新 / 更新、自动检查开关，以及网络请求说明
-        updateStatus = RemotePane.statusView(this).also { pane.addView(it, Ui.wrap(this, top = 19f)) }
-        val auto = Ui.button(this, "") {}
-        fun showAuto() { auto.text = getString(if (Update.autoCheck(this)) R.string.update_auto_on else R.string.update_auto_off) }
-        auto.setOnClickListener { Update.setAutoCheck(this, !Update.autoCheck(this)); showAuto() }
-        showAuto()
-        checkButton = Ui.button(this, getString(R.string.update_check)) { Update.check(this, manual = true) }
-        updateButton = Ui.button(this, getString(R.string.update_now)) { Update.download(this) }
-        pane.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            clipChildren = false
-            clipToPadding = false
-            addView(checkButton)
-            addView(updateButton, Ui.wrap(this@SettingsActivity, start = 10f))
-            addView(auto, Ui.wrap(this@SettingsActivity, start = 10f))
-        }, Ui.wrap(this, top = 11f))
-        pane.addView(Ui.text(this, getString(R.string.update_note), 11f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 9f))
-        showUpdate(updateStatus!!)
+        showUpdate()
     }
 
-    private fun showUpdate(view: TextView) {
+    private fun onUpdateAction() {
+        when (Update.state) {
+            Update.State.Checking, is Update.State.Downloading -> return
+            is Update.State.Available -> Update.download(this)
+            is Update.State.Failed -> {
+                if (!Update.canRetryDownload()) manualCheckPending = true
+                Update.retry(this)
+            }
+            Update.State.Idle, Update.State.UpToDate -> {
+                manualCheckPending = true
+                Update.check(this, manual = true)
+            }
+        }
+        showUpdate()
+    }
+
+    private fun showUpdate() {
         val u = Update.state
-        val available = u is Update.State.Available
-        if (!available && updateButton?.hasFocus() == true) checkButton?.requestFocus()
-        updateButton?.visibility = if (available) View.VISIBLE else View.GONE
-        if (u is Update.State.Idle) {
-            view.visibility = View.GONE
-            return
+        if (manualCheckPending && u !is Update.State.Checking) {
+            manualCheckPending = false
+            if (u is Update.State.UpToDate) {
+                Toast.makeText(this, getString(R.string.update_latest), Toast.LENGTH_SHORT).show()
+            }
         }
-        view.visibility = View.VISIBLE
-        val (dot, line) = when (u) {
-            Update.State.Idle -> return
-            Update.State.Checking -> Ui.DOT_IDLE to getString(R.string.update_checking)
-            Update.State.UpToDate -> Ui.DOT_OK to getString(R.string.update_latest)
-            is Update.State.Available -> Ui.DOT_WARN to listOf(getString(R.string.update_available, u.latest.versionName), Update.notes(this, u.latest))
-                .filter { it.isNotEmpty() }.joinToString(" · ")
-            is Update.State.Downloading -> Ui.DOT_IDLE to getString(R.string.update_downloading, u.latest.versionName, u.percent)
-            is Update.State.Failed -> Ui.DOT_ERROR to getString(R.string.update_failed, u.reason.text(this))
+        val btn = updateAction
+        if (btn != null) {
+            val label = when (u) {
+                Update.State.Checking -> getString(R.string.update_checking_btn)
+                is Update.State.Available -> getString(R.string.update_to_ver, u.latest.versionName)
+                is Update.State.Downloading -> getString(R.string.update_downloading_btn, u.percent)
+                is Update.State.Failed -> getString(if (Update.canRetryDownload()) R.string.update_retry_btn else R.string.update_check)
+                Update.State.Idle, Update.State.UpToDate -> getString(R.string.update_check)
+            }
+            if (btn.text.toString() != label) btn.text = label
+            val busy = u is Update.State.Checking || u is Update.State.Downloading
+            btn.alpha = if (busy) 0.6f else 1f
         }
-        // 变了才改，避免每秒重绘
-        if (line == view.text.toString()) return
-        view.text = line
-        Ui.setLeading(view, Ui.dot(dot), 7f)
+
+        val verView = aboutVersion
+        if (verView != null) {
+            val base = getString(R.string.about_version, packageManager.getPackageInfo(packageName, 0).versionName)
+            val suffix: Pair<String, Int>? = when (u) {
+                Update.State.Idle -> null
+                Update.State.Checking -> getString(R.string.update_checking) to 0xFF8E8E93.toInt()
+                Update.State.UpToDate -> getString(R.string.update_latest) to Ui.DOT_OK
+                is Update.State.Available -> getString(R.string.update_available, u.latest.versionName) to Ui.DOT_WARN
+                is Update.State.Downloading -> getString(R.string.update_downloading, u.latest.versionName, u.percent) to 0xFF8E8E93.toInt()
+                is Update.State.Failed -> getString(R.string.update_failed, u.reason.text(this)) to Ui.DOT_ERROR
+            }
+            val full = if (suffix == null) base else "$base · ${suffix.first}"
+            if (verView.text.toString() != full) {
+                if (suffix == null) {
+                    verView.text = base
+                } else {
+                    verView.text = SpannableString(full).apply {
+                        setSpan(ForegroundColorSpan(suffix.second), base.length + 3, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+            }
+        }
+
+        val notesView = updateNotes
+        if (notesView != null) {
+            val note = (u as? Update.State.Available)?.let { Update.notes(this, it.latest) }.orEmpty()
+            if (note.isEmpty()) {
+                notesView.visibility = View.GONE
+            } else {
+                notesView.visibility = View.VISIBLE
+                if (notesView.text.toString() != note) notesView.text = note
+            }
+        }
     }
 
     // ---------- 已授权设备 ----------
@@ -398,8 +457,6 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
-        const val CONTACT_URL = "https://t.me/me888888888888"
-        const val REPO_URL = "https://github.com/imbbbbb/bb-cast"
         const val SITE_URL = "https://imbbbbb.github.io/bb-cast"
 
         /** 直接打开某一页：主界面状态块、整屏错误、自检页的“去修复”、首次引导 */

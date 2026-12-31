@@ -202,17 +202,21 @@ object Checks {
                 ctx.getString(R.string.chk_crash_note, crash.lineSequence().first().substringBefore(" 线程"))) else null,
         )
 
-        // CPU 占用：两次检测之间本进程用掉的 CPU 时间 ÷ 经过的时间 ÷ 核数
+        // CPU 占用：Android 8+ 沙箱禁止普通应用读整机 /proc/stat，此处明确统计并标注为“本应用 CPU”及核数
         val cpuMs = Process.getElapsedCpuTime()
         val wallMs = SystemClock.elapsedRealtime()
-        val cpu = if (lastWallMs == 0L) "—" else
-            "%.1f%%".format((cpuMs - lastCpuMs) * 100.0 / (wallMs - lastWallMs) / Runtime.getRuntime().availableProcessors())
+        val cores = Runtime.getRuntime().availableProcessors()
+        val cpuPct = if (lastWallMs == 0L || wallMs <= lastWallMs) "—" else
+            "%.1f%%".format((cpuMs - lastCpuMs) * 100.0 / (wallMs - lastWallMs) / cores)
         lastCpuMs = cpuMs
         lastWallMs = wallMs
+        // 系统总内存与已用内存（ActivityManager.MemoryInfo 无需额外权限）
+        val memInfo = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        val totalGb = memInfo.totalMem / 1073741824.0
+        val usedGb = (memInfo.totalMem - memInfo.availMem).coerceAtLeast(0L) / 1073741824.0
         val resources = listOf(
-            // 统计 BB Cast 自身进程占用
-            Item(s(R.string.chk_mem), State.INFO, "${Debug.getPss() / 1024} MB"),
-            Item(s(R.string.chk_cpu), State.INFO, cpu),
+            Item(s(R.string.chk_mem), State.INFO, "%.1f / %.1f GB".format(usedGb, totalGb)),
+            Item(s(R.string.chk_cpu), State.INFO, ctx.getString(R.string.chk_cpu_val, cpuPct, cores)),
             Item(s(R.string.chk_clients), State.INFO, ctx.getString(R.string.chk_clients_n, Clients.count)),
         )
 
@@ -245,6 +249,8 @@ object Checks {
             .put("tv", ctx.getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION)
             .put("screen", "${dm.widthPixels}×${dm.heightPixels} · ${dm.densityDpi} dpi")
             .put("ramMB", mem.totalMem / 1048576)
+            .put("ramUsedMB", (mem.totalMem - mem.availMem).coerceAtLeast(0L) / 1048576)
+            .put("appPssMB", Debug.getPss() / 1024)
             .put("storageFreeMB", StatFs(ctx.filesDir.path).availableBytes / 1048576)
     }
 
@@ -297,7 +303,6 @@ object Checks {
             .put("canInstall", f.canInstall).put("location", f.location)
             .put("authorizedDevices", Auth.devices().size).put("connectedPages", Clients.count)
             .put("guided", !GuideActivity.needed(ctx))
-            .put("autoUpdateCheck", Update.autoCheck(ctx))
             .put("updateState", Update.diagState())
     }
 

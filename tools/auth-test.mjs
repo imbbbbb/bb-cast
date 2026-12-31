@@ -37,7 +37,8 @@ ok(hostStatus === 403, `Host 为外部域名时返回 403（实际 ${hostStatus}
 sh('adb exec-out screencap -p > /tmp/bb-qr.png');
 const jar = sh(`find ${process.env.HOME}/.gradle/caches/modules-2 -name core-3.5.4.jar | head -1`);
 const qrUrl = sh(`java -cp ${jar} ${new URL('./QrDecode.java', import.meta.url).pathname} /tmp/bb-qr.png`);
-const pairKey = new URL(qrUrl).hash.replace('#k=', '');
+const qrObj = new URL(qrUrl);
+const pairKey = qrObj.searchParams.get('k') || qrObj.hash.replace('#k=', '');
 log('二维码网址：', qrUrl.replace(pairKey, '<配对码>'));
 const bad = await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringify({ key: 'wrong' }) });
 ok(bad.status === 403, '错误配对码返回 403');
@@ -102,7 +103,7 @@ ok(!diag.includes(scan.token) && !diag.includes(allowed.token) && !diag.includes
 // 诊断可以直接贴到公开 issue：有设备信息与升级开关状态，没有完整 IP 和设备名（含已被移除的设备名）
 const parsedDiag = JSON.parse(diag);
 ok(parsedDiag.device.model && parsedDiag.system.launcher, `导出诊断里有设备和系统信息：${parsedDiag.device.model}`);
-ok(typeof parsedDiag.app.autoUpdateCheck === 'boolean' && !!parsedDiag.app.updateState, `导出诊断里有在线升级开关与状态：auto=${parsedDiag.app.autoUpdateCheck}，state=${parsedDiag.app.updateState}`);
+ok(!!parsedDiag.app.updateState, `导出诊断里有在线升级状态：state=${parsedDiag.app.updateState}`);
 ok(!/\b10\.0\.2\.15\b/.test(diag) && !diag.includes('iPhone · Safari') && !diag.includes('Mac · Chrome'), '导出诊断里 IP 只留前两段，当前与已移除设备名均已脱敏');
 ok(parsedDiag.signature === '0B:76:3D:FB:45:00:BE:1D', `导出诊断里有签名指纹：${parsedDiag.signature}`);
 console.log(failed ? `${failed} 项失败` : '全部通过');

@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var home: LinearLayout
     private lateinit var qr: ImageView
     private lateinit var address: TextView
+    private lateinit var mdnsHint: TextView
     private lateinit var stats: LinearLayout
     private lateinit var pushes: LinearLayout
     private lateinit var emptyPushes: View
@@ -74,6 +75,7 @@ class MainActivity : Activity() {
         home = findViewById(R.id.home)
         qr = findViewById(R.id.qr)
         address = findViewById(R.id.address)
+        mdnsHint = findViewById(R.id.mdnsHint)
         stats = findViewById(R.id.stats)
         pushes = findViewById(R.id.pushes)
         emptyPushes = findViewById(R.id.emptyPushes)
@@ -220,8 +222,8 @@ class MainActivity : Activity() {
         home.visibility = View.VISIBLE
         if (wasHidden) findViewById<View>(R.id.btnHelp).requestFocus()
 
-        // 二维码带配对码：扫码进入的设备直接授权。放在 # 后面，浏览器不会把它发给服务器，也就不会进日志
-        val url = "http://$ip:${Net.PORT}/#k=${Auth.pairingKey()}"
+        // 二维码带配对码：使用 ?k= 防止 iOS Safari 经过“此连接不安全”拦截页时丢弃 #fragment；日志不记录参数
+        val url = "http://$ip:${Net.PORT}/?k=${Auth.pairingKey()}"
         if (url != shownUrl) {
             shownUrl = url
             qr.setImageBitmap(Ui.qr(url, Ui.dp(this, 143f)))
@@ -229,6 +231,8 @@ class MainActivity : Activity() {
                 setSpan(ForegroundColorSpan(0xFF2997FF.toInt()), ip.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
+        mdnsHint.visibility = if (Mdns.active) View.VISIBLE else View.GONE
+        if (Mdns.active) mdnsHint.text = getString(R.string.main_mdns_hint, "${Mdns.HOST}:${Net.PORT}")
 
         showPushes(state.pushes.take(4))
 

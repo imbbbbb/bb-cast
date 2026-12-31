@@ -8,12 +8,12 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
-globalThis.history = { replaceState: (_s, _t, url) => { globalThis.location.hash = ''; log('地址栏改为', url); } };
+globalThis.history = { replaceState: (_s, _t, url) => { globalThis.location.search = ''; globalThis.location.hash = ''; log('地址栏改为', url); } };
 const realFetch = fetch;
 globalThis.fetch = (url, opts) => realFetch(BASE + url, opts);
 
 const qr = new URL(process.argv[2]);
-globalThis.location = { pathname: '/', hash: qr.hash, reload: () => log('页面刷新') };
+globalThis.location = { pathname: '/', search: qr.search, hash: qr.hash, reload: () => log('页面刷新') };
 
 writeFileSync(new URL('./.auth.mjs', import.meta.url), await (await realFetch(`${BASE}/web/auth.js`)).text());
 const auth = await import('./.auth.mjs');

@@ -12,9 +12,9 @@ import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 /**
- * 在线升级：打开 BB Cast 时读一次 latest.json，有新版本就在主界面提醒；
+ * 在线升级：打开 BB Cast 时读一次 latest.json，有新版本就在主界面顶部弱提醒；
  * 用户按“更新”后下载、核对大小和 SHA-256、包名和版本号，再交给推送的安装流程（系统弹安装确认，签名不对系统会拒绝）。
- * 只发一个不带设备信息的 GET；设置 › 关于 里可以关掉自动检查（默认开）。
+ * 只发一个不带设备信息的 GET，默认每次启动静默检查一次。
  */
 object Update {
     data class Latest(
@@ -42,13 +42,9 @@ object Update {
 
     private var checkedThisLaunch = false
 
-    fun autoCheck(ctx: Context) = prefs(ctx).getBoolean("autoUpdateCheck", true)
-
-    fun setAutoCheck(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("autoUpdateCheck", on).apply()
-
     /** 主界面启动时调用：每次打开 BB Cast（进程）检查一次 */
     fun checkOnLaunch(ctx: Context) {
-        if (checkedThisLaunch || !autoCheck(ctx)) return
+        if (checkedThisLaunch) return
         checkedThisLaunch = true
         check(ctx, manual = false)
     }
@@ -113,6 +109,8 @@ object Update {
 
     /** 下载失败后“重试”用 */
     private var lastAvailable: Latest? = null
+
+    fun canRetryDownload(): Boolean = state is State.Failed && lastAvailable != null
 
     /** 失败后的“重试”：下载或校验失败就重新下载，检查失败就重新检查 */
     fun retry(ctx: Context) = if (lastAvailable != null) download(ctx) else check(ctx, manual = true)
@@ -245,6 +243,4 @@ object Update {
             c.disconnect()
         }
     }
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE)
 }

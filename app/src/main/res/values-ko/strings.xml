@@ -76,8 +76,8 @@
     <string name="chk_bg_confirm">백그라운드 확인</string>
     <string name="chk_last_crash">최근 충돌</string>
     <string name="chk_crash_note">%1$s · 진단에 기록됨</string>
-    <string name="chk_mem">메모리 사용량</string>
-    <string name="chk_cpu">CPU 사용량</string>
+    <string name="chk_mem">시스템 메모리</string>
+    <string name="chk_cpu">앱 CPU</string>
     <string name="chk_clients">연결됨</string>
     <string name="chk_clients_n">%1$d대</string>
     <string name="grp_permissions">권한</string>
@@ -319,8 +319,8 @@
     <string name="btn_regen_qr">QR 코드 다시 만들기</string>
     <string name="set_about">정보</string>
     <string name="about_version">버전 %1$s</string>
-    <string name="about_contact">개발자에게 연락</string>
-    <string name="about_contact_note">휴대폰으로 스캔해 Telegram 연락 · 문제 제보는 GitHub Issues로</string>
+    <string name="about_site_title">웹사이트 및 피드백</string>
+    <string name="about_site_note">카메라나 QR 스캐너로 문서·소스 코드·연락처 확인</string>
     <string name="update_available">새 버전 %1$s</string>
     <string name="update_now">업데이트</string>
     <string name="update_downloading">%1$s 다운로드 중 · %2$d%%</string>
@@ -328,11 +328,8 @@
     <string name="update_checking">업데이트 확인 중…</string>
     <string name="update_latest">최신 버전입니다</string>
     <string name="update_check">업데이트 확인</string>
-    <string name="update_auto_on">자동 확인: 켜짐</string>
-    <string name="update_auto_off">자동 확인: 꺼짐</string>
-    <string name="update_note">BB Cast를 열 때 공식 사이트 또는 GitHub에서 최신 버전 번호를 읽으며 기기 정보는 보내지 않습니다. 자동 확인을 끄면 인터넷에 접속하지 않습니다.</string>
     <string name="update_from">온라인 업데이트</string>
-    <string name="update_guide_note">BB Cast는 열 때마다 새 버전을 확인합니다(공식 사이트 또는 GitHub 접속). 설정 › 정보에서 끌 수 있습니다</string>
+    <string name="update_guide_note">BB Cast는 실행 시 새 버전을 확인합니다(공식 사이트 또는 GitHub만 조회, 기기 정보 미전송).</string>
     <string name="upd_err_network">업데이트 서버에 연결할 수 없음</string>
     <string name="upd_err_format">버전 정보 형식이 잘못됨</string>
     <string name="upd_err_size">파일 크기가 맞지 않음</string>
@@ -375,4 +372,11 @@
     <string name="apps_uninstall_system">시스템 앱은 삭제할 수 없습니다</string>
     <string name="apps_uninstall_shown">TV에 삭제 확인 창을 표시했습니다</string>
     <string name="apps_need_a11y_or_fg">접근성이 꺼져 있고 BB Cast가 화면에 없어 TV에서 열 수 없습니다. TV에서 BB Cast를 열거나 접근성을 켜 주세요</string>
+    <string name="chk_cpu_val">%1$s · %2$d코어</string>
+    <string name="main_mdns_hint">또는 %1$s</string>
+    <string name="push_installed_toast">%1$s 설치 완료</string>
+    <string name="update_checking_btn">확인 중…</string>
+    <string name="update_to_ver">%1$s로 업데이트</string>
+    <string name="update_downloading_btn">다운로드 중 %1$d%%</string>
+    <string name="update_retry_btn">업데이트 재시도</string>
 </resources>
