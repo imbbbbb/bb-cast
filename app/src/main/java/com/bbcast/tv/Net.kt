@@ -4,12 +4,27 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import java.net.BindException
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.ServerSocket
 import java.net.SocketException
 
 object Net {
-    const val PORT = 6688
+    /** 默认端口优先 6688；仅被占用时依次自动避让至备用端口 */
+    val PORTS = intArrayOf(6688, 8866, 8888, 6666)
+
+    /** 当前实际监听的端口（默认 6688） */
+    @Volatile var port: Int = PORTS[0]
+
+    fun pickPort(probe: (Int) -> Boolean = { p ->
+        try {
+            ServerSocket(p).close()
+            true
+        } catch (_: BindException) {
+            false
+        }
+    }): Int? = PORTS.firstOrNull(probe)
 
     /** 本机局域网 IPv4 地址，没有网络时为空 */
     fun ip(): String = localIps().firstOrNull() ?: ""

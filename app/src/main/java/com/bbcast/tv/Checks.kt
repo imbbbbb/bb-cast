@@ -75,7 +75,7 @@ object Checks {
         val imeEnabled = Setup.imeEnabled(ctx)
         val canInstall = ctx.packageManager.canRequestPackageInstalls()
         val location = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val serverOk = ServerService.startError == null
+        val serverOk = ServerService.running && ServerService.startError == null
 
         val accessibilityFix = Setup.accessibilitySettingsIntent(ctx) ?: Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         val imeFix = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
@@ -144,7 +144,7 @@ object Checks {
         val a11y = s(R.string.chk_a11y)
         val install = s(R.string.chk_install)
         val location = s(R.string.chk_location)
-        val port = ctx.getString(R.string.chk_port, Net.PORT)
+        val port = ctx.getString(R.string.chk_port, Net.port)
         val permissions = listOf(
             when {
                 imeIsOurs -> Item(ime, State.OK, s(R.string.chk_ime_ok))
@@ -303,6 +303,8 @@ object Checks {
             .put("canInstall", f.canInstall).put("location", f.location)
             .put("authorizedDevices", Auth.devices().size).put("connectedPages", Clients.count)
             .put("guided", !GuideActivity.needed(ctx))
+            .put("serverRunning", ServerService.running)
+            .put("port", Net.port)
             .put("updateState", Update.diagState())
     }
 

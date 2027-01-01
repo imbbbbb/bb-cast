@@ -73,7 +73,7 @@ object Peers {
         nsd.registerService(NsdServiceInfo().apply {
             serviceName = name
             serviceType = TYPE
-            port = Net.PORT
+            port = Net.port
         }, NsdManager.PROTOCOL_DNS_SD, listener)
     }
 

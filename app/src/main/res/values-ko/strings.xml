@@ -298,6 +298,11 @@
     <string name="btn_done">완료</string>
     <string name="btn_continue">계속</string>
     <string name="kb_scan">QR 코드로 입력</string>
+    <string name="kb_server_starting">시작 중…</string>
+    <string name="kb_server_down">스캔 불가</string>
+    <string name="kb_server_no_net">네트워크 없음</string>
+    <string name="kb_server_port_busy">포트 사용 중</string>
+    <string name="kb_server_failed">서버 중지됨</string>
     <string name="kb_lang">中/EN</string>
     <string name="kb_space">스페이스</string>
     <string name="main_scan">QR 코드로 연결</string>

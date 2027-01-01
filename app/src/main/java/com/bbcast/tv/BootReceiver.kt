@@ -8,6 +8,6 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Diag.log("收到 ${intent.action}，启动网页服务")
-        ctx.startForegroundService(Intent(ctx, ServerService::class.java))
+        ServerService.ensureRunning(ctx, tryForeground = true)
     }
 }

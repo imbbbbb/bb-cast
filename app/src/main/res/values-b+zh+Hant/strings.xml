@@ -298,6 +298,11 @@
     <string name="btn_done">完成</string>
     <string name="btn_continue">繼續</string>
     <string name="kb_scan">掃描 QR 碼輸入</string>
+    <string name="kb_server_starting">正在啟動服務…</string>
+    <string name="kb_server_down">掃碼輸入無法使用</string>
+    <string name="kb_server_no_net">未連線網路</string>
+    <string name="kb_server_port_busy">連接埠皆被佔用</string>
+    <string name="kb_server_failed">網頁服務未執行</string>
     <string name="kb_lang">中/英</string>
     <string name="kb_space">空格</string>
     <string name="main_scan">掃描 QR 碼連線</string>

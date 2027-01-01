@@ -10,6 +10,16 @@
 
 ### [Unreleased]
 
+### [1.3.1] - 2027-01-01
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 修复与改进
+- 解耦网页服务引擎与前台服务壳：在小米 HyperOS 等拒绝后台/非系统应用 `startForeground()` 的定制电视 ROM 上，输入法（`BbIme`）或无障碍服务被系统拉活时可直接在进程内按需恢复网页服务，不再因前台服务被拦截而无法远程输入（修复 #8）。
+- 键盘左侧二维码区增加真实状态检测：当网络未连接或网页服务启动失败时不再显示连不上的假二维码，改为明确提示原因并提供可用电视遥控器聚焦操作的「重试」按钮。
+- 彻底清理无障碍空闲浮层窗口：遥控按键浮标与触控板光标在淡出后立即从 `WindowManager` 移除，空闲时不残留隐形 `TYPE_ACCESSIBILITY_OVERLAY` 系统窗口，降低被部分电视 ROM 窗口策略误杀的风险。
+- 新增默认端口冲突自动避让：优先监听 `6688`，仅在被其他应用占用时依次自动切换至 `8866`、`8888`、`6666`，主界面地址、二维码、mDNS 提示、键盘二维码、局域网发现与自检页同步跟随实际端口。
+
 ### [1.3.0] - 2026-12-31
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -130,6 +140,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.3.1] - 2027-01-01
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Fixed & Changed
+- Decoupled the Ktor web engine from the foreground service shell: on vendor TV ROMs (such as Xiaomi HyperOS Android 14) that block `startForeground()` for non-system apps, `BbIme` and `BbAccessibilityService` now recover the LAN web server directly in-process on demand so remote typing works without a foreground service (#8).
+- Replaced dead QR codes on the TV keyboard with honest status feedback: when offline or when the web server fails to start, the left panel shows the reason and a D-pad focusable **Retry** button instead of a broken QR code.
+- Removed idle `TYPE_ACCESSIBILITY_OVERLAY` window leaks: remote key badges and the trackpad cursor are now removed from `WindowManager` after fade-out so no invisible system windows linger when idle.
+- Added automatic fallback port selection: prefers port `6688` and automatically falls back to `8866`, `8888`, or `6666` if occupied, updating the home address, QR codes, mDNS hint, keyboard QR, LAN discovery, and self-check automatically.
 
 ### [1.3.0] - 2026-12-31
 

@@ -298,6 +298,11 @@
     <string name="btn_done">完成</string>
     <string name="btn_continue">继续</string>
     <string name="kb_scan">扫码输入</string>
+    <string name="kb_server_starting">正在启动服务…</string>
+    <string name="kb_server_down">扫码输入不可用</string>
+    <string name="kb_server_no_net">未连接网络</string>
+    <string name="kb_server_port_busy">端口均被占用</string>
+    <string name="kb_server_failed">网页服务未运行</string>
     <string name="kb_lang">中/英</string>
     <string name="kb_space">空格</string>
     <string name="main_scan">扫码连接</string>

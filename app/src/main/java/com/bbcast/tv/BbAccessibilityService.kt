@@ -23,7 +23,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
 import kotlin.coroutines.resume
+import kotlin.concurrent.thread
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
@@ -41,6 +43,11 @@ class BbAccessibilityService : AccessibilityService() {
         // 记下开启过：之后被系统关掉（强行停止）才自动恢复，刚装好还没开过时不动（见 ServerService.restoreAccessibility）
         getSharedPreferences("bbcast", MODE_PRIVATE).edit().putBoolean("accessibilityEver", true).apply()
         Diag.log("无障碍服务已连接")
+        // 强杀后系统重绑无障碍时，进程内静默恢复 6688（不触发 startForeground，避开定制 ROM 前台服务拦截）
+        if (!ServerService.running) {
+            val app = applicationContext
+            thread { ServerService.ensureRunning(app, tryForeground = false) }
+        }
     }
 
     private var activePromptDismiss: (() -> Unit)? = null
@@ -52,6 +59,7 @@ class BbAccessibilityService : AccessibilityService() {
         cursor = null
         cursorParams = null
         cursorShown = false
+        badge?.let { try { getSystemService(WindowManager::class.java).removeView(it) } catch (_: Exception) {} }
         badge = null
         instance = null
         Setup.noteAccessibilityUnbound()
@@ -186,7 +194,16 @@ class BbAccessibilityService : AccessibilityService() {
     private var lastShotAt = 0L
 
     private var badge: TextView? = null
-    private val hideBadge = Runnable { badge?.animate()?.alpha(0f)?.setDuration(300)?.start() }
+    private val hideBadge = Runnable {
+        val b = badge ?: return@Runnable
+        // 淡出完成后真正移除 TYPE_ACCESSIBILITY_OVERLAY 窗口，空闲时不残留隐形系统窗口（避免触发小米 MitvWindowManager 强杀）
+        b.animate().alpha(0f).setDuration(300).withEndAction {
+            if (badge === b && b.alpha == 0f) {
+                try { getSystemService(WindowManager::class.java).removeView(b) } catch (_: Exception) {}
+                badge = null
+            }
+        }.start()
+    }
 
     /**
      * 顶部浮标：刚收到的遥控指令和来源设备，2 秒后淡出。
@@ -329,8 +346,16 @@ class BbAccessibilityService : AccessibilityService() {
         cursorShown = false
         cursorHolding = false
         mainHandler.post {
-            cursor?.invalidate()
-            cursor?.animate()?.alpha(0f)?.scaleX(1f)?.scaleY(1f)?.setDuration(200)?.start()
+            val c = cursor ?: return@post
+            c.invalidate()
+            // 淡出完成后真正移除 TYPE_ACCESSIBILITY_OVERLAY 窗口，空闲时不残留隐形系统窗口
+            c.animate().alpha(0f).scaleX(1f).scaleY(1f).setDuration(200).withEndAction {
+                if (!cursorShown && cursor === c) {
+                    try { getSystemService(WindowManager::class.java).removeView(c) } catch (_: Exception) {}
+                    cursor = null
+                    cursorParams = null
+                }
+            }.start()
         }
     }
 

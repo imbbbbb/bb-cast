@@ -117,8 +117,36 @@ class BbIme : InputMethodService() {
         // 密码、网址、邮箱、数字这类输入框直接用英文；普通文字框沿用用户上次选的中 / 英
         keyboard.chinese = chinesePreferred && !englishOnly(info)
         showCandidates()
-        // 扫键盘上的二维码进来，网页默认停在“输入”
-        keyboard.setQr("http://${Net.ip()}:${Net.PORT}/?k=${Auth.pairingKey()}&p=input")
+        // 强杀后由系统仅拉起输入法时，先在进程内按需恢复 6688（不调 startForeground 避开定制 ROM 拦截），再展示真实状态或二维码
+        ensureServerAndRefreshQr(force = false)
+    }
+
+    /** 检查 6688 网页引擎并在未运行时按需进程内恢复；未运行/无网络时不画死二维码，展示原因与重试按钮 */
+    private fun ensureServerAndRefreshQr(force: Boolean) {
+        if (!force && ServerService.running) {
+            refreshQrPanel()
+            return
+        }
+        keyboard.setQrStarting()
+        if (pusher.isShutdown) return
+        pusher.execute {
+            ServerService.ensureRunning(this, tryForeground = false)
+            if (ServerService.running) Clients.broadcast()
+            main.post { if (isInputViewShown) refreshQrPanel() }
+        }
+    }
+
+    private fun refreshQrPanel() {
+        val ip = Net.ip()
+        when {
+            ip.isEmpty() -> keyboard.setQrError(getString(R.string.kb_server_no_net))
+            ServerService.running -> keyboard.setQr("http://$ip:${Net.port}/?k=${Auth.pairingKey()}&p=input")
+            else -> {
+                val err = ServerService.startError.orEmpty()
+                val portBusy = err.contains("Address already in use") || err.contains("BindException")
+                keyboard.setQrError(getString(if (portBusy) R.string.kb_server_port_busy else R.string.kb_server_failed))
+            }
+        }
     }
 
     /** 回车键的文字跟着输入框类型变；应用自己指定的文字原样用 */
@@ -198,6 +226,10 @@ class BbIme : InputMethodService() {
     }
 
     private fun onKey(key: Keyboard.Key) {
+        if (key == Keyboard.Key.RetryServer) {
+            ensureServerAndRefreshQr(force = true)
+            return
+        }
         val ic = currentInputConnection ?: return
         val composing = Pinyin.spelling.isNotEmpty()
         when (key) {
@@ -251,8 +283,8 @@ class BbIme : InputMethodService() {
             }
             // 地球键：切回系统键盘（比如要用语音输入）
             Keyboard.Key.Globe -> if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-            // 这两个键在 Keyboard.press 里切换键盘页，不会走到这里
-            Keyboard.Key.Shift, Keyboard.Key.Symbols -> {}
+            // Shift / Symbols / RetryServer 已提前处理，不会走到这里
+            Keyboard.Key.Shift, Keyboard.Key.Symbols, Keyboard.Key.RetryServer -> {}
         }
     }
 

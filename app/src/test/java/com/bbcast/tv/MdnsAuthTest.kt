@@ -72,4 +72,13 @@ class MdnsAuthTest {
         assertEquals(listOf("t3"), list.map { it.token })
         assertFalse(dropped3.contains("t3"))
     }
+
+    @Test
+    fun picksFallbackPortsInOrderWhenPrimaryIsBusy() {
+        assertEquals(6688, Net.pickPort { true })
+        assertEquals(8866, Net.pickPort { it != 6688 })
+        assertEquals(8888, Net.pickPort { it != 6688 && it != 8866 })
+        assertEquals(6666, Net.pickPort { it == 6666 })
+        assertEquals(null, Net.pickPort { false })
+    }
 }

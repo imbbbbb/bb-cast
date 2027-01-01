@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        startForegroundService(Intent(this, ServerService::class.java))
+        ServerService.ensureRunning(this, tryForeground = true)
         // 第一次打开先走首次引导（权限、遥控方式）；跳过的项由主界面的状态块和提示条标出
         if (GuideActivity.needed(this)) startActivity(Intent(this, GuideActivity::class.java))
         Update.checkOnLaunch(this)
@@ -148,7 +148,7 @@ class MainActivity : Activity() {
                 val portBusy = serverError.contains("Address already in use") || serverError.contains("BindException")
                 showError(
                     R.drawable.ic_plug, Ui.RED,
-                    if (portBusy) getString(R.string.port_busy_title, Net.PORT) else getString(R.string.server_failed),
+                    if (portBusy) getString(R.string.port_busy_title, Net.port) else getString(R.string.server_failed),
                     if (portBusy) getString(R.string.port_busy_reason) else serverError,
                     getString(R.string.btn_retry) to { restartServer() },
                     getString(R.string.btn_log) to { startActivity(Intent(this, CheckActivity::class.java)) },
@@ -223,16 +223,16 @@ class MainActivity : Activity() {
         if (wasHidden) findViewById<View>(R.id.btnHelp).requestFocus()
 
         // 二维码带配对码：使用 ?k= 防止 iOS Safari 经过“此连接不安全”拦截页时丢弃 #fragment；日志不记录参数
-        val url = "http://$ip:${Net.PORT}/?k=${Auth.pairingKey()}"
+        val url = "http://$ip:${Net.port}/?k=${Auth.pairingKey()}"
         if (url != shownUrl) {
             shownUrl = url
             qr.setImageBitmap(Ui.qr(url, Ui.dp(this, 143f)))
-            address.text = SpannableString("$ip:${Net.PORT}").apply {
+            address.text = SpannableString("$ip:${Net.port}").apply {
                 setSpan(ForegroundColorSpan(0xFF2997FF.toInt()), ip.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         mdnsHint.visibility = if (Mdns.active) View.VISIBLE else View.GONE
-        if (Mdns.active) mdnsHint.text = getString(R.string.main_mdns_hint, "${Mdns.HOST}:${Net.PORT}")
+        if (Mdns.active) mdnsHint.text = getString(R.string.main_mdns_hint, "${Mdns.HOST}:${Net.port}")
 
         showPushes(state.pushes.take(4))
 
@@ -431,8 +431,7 @@ class MainActivity : Activity() {
     }
 
     private fun restartServer() {
-        stopService(Intent(this, ServerService::class.java))
-        startForegroundService(Intent(this, ServerService::class.java))
+        ServerService.restart(this)
         root.postDelayed({ render() }, 1000)
     }
 
@@ -443,7 +442,7 @@ class MainActivity : Activity() {
             if (net == getString(R.string.net_wired)) getString(R.string.tip_same_wifi_wired) else getString(R.string.tip_same_wifi_named, net))
         addTip(R.drawable.ic_shield, Ui.ORANGE, getString(R.string.tip_ap), getString(R.string.tip_ap_sub))
         addTip(R.drawable.ic_globe, Ui.INDIGO, getString(R.string.tip_vpn), getString(R.string.tip_vpn_sub))
-        addTip(R.drawable.ic_link, Ui.GREEN, getString(R.string.tip_address), "http://${Net.ip()}:${Net.PORT}")
+        addTip(R.drawable.ic_link, Ui.GREEN, getString(R.string.tip_address), "http://${Net.ip()}:${Net.port}")
         sheet.visibility = View.VISIBLE
         // 面板打开时，背后的控件不能获得焦点
         home.descendantFocusability = LinearLayout.FOCUS_BLOCK_DESCENDANTS

@@ -59,7 +59,7 @@ const qr = new URL(sh(`java -cp ${jar} ${new URL('./QrDecode.java', import.meta.
 
 const browser = await engine.launch();
 const p = await (await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-CN' })).newPage();
-await p.goto(`${BASE}/${qr.hash}`);
+await p.goto(`${BASE}/${qr.search || qr.hash}`);
 await p.waitForSelector('#app:not([hidden])');
 await p.waitForFunction(() => document.querySelector('.ptop .tvname').textContent !== '');
 ok(await p.isVisible('#p-remote'), '没有输入框时停在“遥控”');

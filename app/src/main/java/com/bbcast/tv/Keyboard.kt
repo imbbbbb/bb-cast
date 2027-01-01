@@ -41,6 +41,7 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         object Globe : Key()
         object Space : Key()
         object Enter : Key()
+        object RetryServer : Key()
     }
 
     private class Cell(val key: Key, val label: String, val weight: Float, val style: Style, val icon: Int = 0)
@@ -64,12 +65,35 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
     }
     private val rowsBox = LinearLayout(ctx).apply { orientation = VERTICAL }
     private val qrImage = ImageView(ctx)
+    private val qrLabel = TextView(ctx).apply {
+        text = ctx.getString(R.string.kb_scan)
+        gravity = Gravity.CENTER
+        textSize = 10.5f
+        setTextColor(0xFFC7C7CC.toInt())
+    }
+    private val qrReason = TextView(ctx).apply {
+        gravity = Gravity.CENTER
+        textSize = 9.5f
+        setTextColor(0xFF8E8E93.toInt())
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        visibility = View.GONE
+    }
+    private val qrRetry = TextView(ctx).apply {
+        text = ctx.getString(R.string.btn_retry)
+        gravity = Gravity.CENTER
+        textSize = 11f
+        typeface = Typeface.DEFAULT_BOLD
+        visibility = View.GONE
+    }
     private val rows = mutableListOf<List<Pair<Cell, TextView>>>()
     private var barCells = listOf<Pair<Cell, TextView>>()
     private val icons = HashMap<TextView, Drawable>()
     private var row = 1
     private var col = 0
     private var inBar = false
+    private var inQrRetry = false
+    private var qrRetryVisible = false
 
     init {
         orientation = VERTICAL
@@ -83,6 +107,7 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         val qrBox = LinearLayout(ctx).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER
+            setPadding(dp(6f), dp(8f), dp(6f), dp(8f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12f).toFloat()
                 setColor(0x0FFFFFFF)
@@ -94,12 +119,16 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         }
         qrImage.setPadding(dp(5f), dp(5f), dp(5f), dp(5f))
         qrBox.addView(qrImage, LayoutParams(dp(71f), dp(71f)).apply { bottomMargin = dp(7f) })
-        qrBox.addView(TextView(ctx).apply {
-            text = ctx.getString(R.string.kb_scan)
-            gravity = Gravity.CENTER
-            textSize = 10.5f
-            setTextColor(0xFFC7C7CC.toInt())
-        })
+        qrBox.addView(qrLabel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        qrBox.addView(qrReason, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
+        qrRetry.setPadding(dp(12f), dp(5f), dp(12f), dp(5f))
+        qrRetry.setOnClickListener {
+            inQrRetry = true
+            inBar = false
+            paint()
+            onKey(Key.RetryServer)
+        }
+        qrBox.addView(qrRetry, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
         val body = LinearLayout(ctx).apply { orientation = HORIZONTAL }
         body.addView(qrBox, LayoutParams(dp(106f), LayoutParams.MATCH_PARENT))
         body.addView(rowsBox, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10f) })
@@ -108,7 +137,42 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         setCandidates("", emptyList(), prev = false, next = false)
     }
 
-    fun setQr(url: String) = qrImage.setImageBitmap(Ui.qr(url, dp(61f)))
+    fun setQr(url: String) {
+        qrImage.setImageBitmap(Ui.qr(url, dp(61f)))
+        qrImage.visibility = View.VISIBLE
+        qrLabel.text = context.getString(R.string.kb_scan)
+        qrLabel.setTextColor(0xFFC7C7CC.toInt())
+        qrLabel.typeface = Typeface.DEFAULT
+        qrReason.visibility = View.GONE
+        qrRetry.visibility = View.GONE
+        qrRetryVisible = false
+        inQrRetry = false
+        paint()
+    }
+
+    fun setQrStarting() {
+        qrImage.visibility = View.GONE
+        qrLabel.text = context.getString(R.string.kb_server_starting)
+        qrLabel.setTextColor(0xFF8E8E93.toInt())
+        qrLabel.typeface = Typeface.DEFAULT
+        qrReason.visibility = View.GONE
+        qrRetry.visibility = View.GONE
+        qrRetryVisible = false
+        inQrRetry = false
+        paint()
+    }
+
+    fun setQrError(reason: String) {
+        qrImage.visibility = View.GONE
+        qrLabel.text = context.getString(R.string.kb_server_down)
+        qrLabel.setTextColor(0xFFFF9F0A.toInt())
+        qrLabel.typeface = Typeface.DEFAULT_BOLD
+        qrReason.text = reason
+        qrReason.visibility = View.VISIBLE
+        qrRetry.visibility = View.VISIBLE
+        qrRetryVisible = true
+        paint()
+    }
 
     private fun layout(): List<List<Cell>> {
         val digits = "1234567890".map { Cell(Key.Text(it.toString()), it.toString(), 1f, Style.NORMAL) }
@@ -215,7 +279,11 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
     }
 
     private fun paint() {
-        val selectedView = if (inBar) barCells[col].second else rows[row][col].second
+        val selectedView = when {
+            inQrRetry -> qrRetry
+            inBar -> barCells[col].second
+            else -> rows[row][col].second
+        }
         for ((cell, v) in rows.flatten() + barCells) {
             val selected = v == selectedView
             val bg = when {
@@ -240,6 +308,14 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
             icons[v]?.setTint(fg)
             if (cell.key == Key.Lang) v.text = langLabel()
             v.invalidate()
+        }
+        if (qrRetryVisible) {
+            qrRetry.background = GradientDrawable().apply {
+                cornerRadius = dp(99f).toFloat()
+                setColor(if (inQrRetry) 0xFFF5F5F7.toInt() else 0x29FFFFFF)
+            }
+            qrRetry.setTextColor(if (inQrRetry) Color.BLACK else 0xFFF5F5F7.toInt())
+            qrRetry.invalidate()
         }
     }
 
@@ -276,6 +352,12 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
     /** 方向键：dx 左右、dy 上下 */
     fun move(dx: Int, dy: Int) {
         when {
+            inQrRetry -> {
+                if (dx > 0) {
+                    inQrRetry = false
+                    col = 0
+                }
+            }
             inBar && dx != 0 -> col = (col + dx).coerceIn(0, barCells.size - 1)
             inBar && dy > 0 -> {
                 val x = centerX(barCells[col].second)
@@ -284,6 +366,7 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
                 col = nearest(rows[0], x)
             }
             inBar -> {}
+            dx < 0 && col == 0 && qrRetryVisible -> inQrRetry = true
             dx != 0 -> col = (col + dx).coerceIn(0, rows[row].size - 1)
             dy < 0 && row == 0 && barCells.any { it.first.key is Key.Candidate } -> {
                 col = nearest(barCells, centerX(rows[0][col].second))
@@ -306,9 +389,14 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         return pos[0] + v.width / 2
     }
 
-    fun selected(): Key = if (inBar) barCells[col].first.key else rows[row][col].first.key
+    fun selected(): Key = when {
+        inQrRetry -> Key.RetryServer
+        inBar -> barCells[col].first.key
+        else -> rows[row][col].first.key
+    }
 
     private fun tap(bar: Boolean, r: Int, c: Int) {
+        inQrRetry = false
         inBar = bar
         if (!bar) row = r
         col = c
@@ -329,6 +417,7 @@ class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ct
         symbols = false
         caps = false
         inBar = false
+        inQrRetry = false
         row = 1
         col = 0
         build()
