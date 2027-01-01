@@ -104,10 +104,7 @@ class SettingsActivity : Activity() {
                 remotePane = RemotePane(this, pane) { show(Page.IRCC) }
             }
             Page.IRCC -> buildIrcc()
-            Page.IME -> {
-                title(getString(R.string.chk_ime), "")
-                imeStep = Setup.StepView(this, pane, Setup.ime)
-            }
+            Page.IME -> buildIme()
             Page.DEVICES -> {}
             Page.ABOUT -> buildAbout()
         }
@@ -202,6 +199,43 @@ class SettingsActivity : Activity() {
         nav.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             if (nav.childCount > 0) topMargin = Ui.dp(this@SettingsActivity, 4f)
         })
+    }
+
+    // ---------- 输入法 ----------
+
+    private fun buildIme() {
+        title(getString(R.string.chk_ime), "")
+        imeStep = Setup.StepView(this, pane, Setup.ime)
+
+        // 电视键盘弹出方式：与遥控方式页一致，已生效项用左侧绿点标出，不画多余双框
+        pane.addView(Ui.text(this, getString(R.string.ime_popup_title), 14f, 0xFFF5F5F7.toInt(), bold = true), Ui.wrap(this, top = 24f))
+        val explicitBtn = Ui.button(this, getString(R.string.ime_popup_explicit)) {}.apply {
+            compoundDrawablePadding = Ui.dp(context, 7f)
+        }
+        val autoBtn = Ui.button(this, getString(R.string.ime_popup_auto)) {}.apply {
+            compoundDrawablePadding = Ui.dp(context, 7f)
+        }
+        fun syncPopupMode() {
+            val explicit = BbIme.explicitShowOnly(this)
+            if (explicit) {
+                Ui.setLeading(explicitBtn, Ui.dot(Ui.DOT_OK), 7f)
+                autoBtn.setCompoundDrawablesRelative(null, null, null, null)
+            } else {
+                explicitBtn.setCompoundDrawablesRelative(null, null, null, null)
+                Ui.setLeading(autoBtn, Ui.dot(Ui.DOT_OK), 7f)
+            }
+        }
+        explicitBtn.setOnClickListener { BbIme.setExplicitShowOnly(this, true); syncPopupMode() }
+        autoBtn.setOnClickListener { BbIme.setExplicitShowOnly(this, false); syncPopupMode() }
+        syncPopupMode()
+        pane.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+            addView(explicitBtn)
+            addView(autoBtn, Ui.wrap(this@SettingsActivity, start = 10f))
+        }, Ui.wrap(this, top = 11f))
+        pane.addView(Ui.text(this, getString(R.string.ime_popup_note), 11f, 0xFF8E8E93.toInt()), Ui.wrap(this, top = 8f))
     }
 
     // ---------- IP 控制 ----------

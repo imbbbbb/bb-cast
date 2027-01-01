@@ -299,7 +299,7 @@ object Checks {
             .put("version", info.versionName).put("versionCode", info.longVersionCode)
             .put("remoteMode", Remote.mode().name).put("remoteConnecting", Remote.connecting)
             .put("remoteError", Remote.error?.let { Lang.log(it) } ?: "")
-            .put("imeDefault", f.imeIsOurs).put("imeEnabled", f.imeEnabled).put("accessibility", f.accessibilityOn)
+            .put("imeDefault", f.imeIsOurs).put("imeEnabled", f.imeEnabled).put("imeExplicitOnly", BbIme.explicitShowOnly(ctx)).put("accessibility", f.accessibilityOn)
             .put("canInstall", f.canInstall).put("location", f.location)
             .put("authorizedDevices", Auth.devices().size).put("connectedPages", Clients.count)
             .put("guided", !GuideActivity.needed(ctx))

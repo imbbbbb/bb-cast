@@ -303,6 +303,10 @@
     <string name="kb_server_no_net">No network</string>
     <string name="kb_server_port_busy">Ports busy</string>
     <string name="kb_server_failed">Server stopped</string>
+    <string name="ime_popup_title">On-screen keyboard popup</string>
+    <string name="ime_popup_explicit">Press OK to show</string>
+    <string name="ime_popup_auto">Auto-show on focus</string>
+    <string name="ime_popup_note">Prevents the keyboard from popping up as you move past text fields; remote phone typing still works anytime.</string>
     <string name="kb_lang">中/EN</string>
     <string name="kb_space">Space</string>
     <string name="main_scan">Scan to connect</string>

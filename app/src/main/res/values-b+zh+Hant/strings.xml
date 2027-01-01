@@ -303,6 +303,10 @@
     <string name="kb_server_no_net">未連線網路</string>
     <string name="kb_server_port_busy">連接埠皆被佔用</string>
     <string name="kb_server_failed">網頁服務未執行</string>
+    <string name="ime_popup_title">電視鍵盤彈出方式</string>
+    <string name="ime_popup_explicit">按確定後彈出</string>
+    <string name="ime_popup_auto">焦點移入自動彈出</string>
+    <string name="ime_popup_note">防止方向鍵經過輸入框時誤彈鍵盤；不影響手機網頁遠端輸入</string>
     <string name="kb_lang">中/英</string>
     <string name="kb_space">空格</string>
     <string name="main_scan">掃描 QR 碼連線</string>

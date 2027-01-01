@@ -10,6 +10,13 @@
 
 ### [Unreleased]
 
+### [1.3.2] - 2027-01-01
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 改进
+- 「设置 › 输入法」新增「电视键盘弹出方式」切换，默认改为**按确定后弹出**（拦截方向键路过输入框时的隐式弹出请求，并在输入框聚焦未弹键盘时支持按确定键兜底调出且不误输入字母，手机网页远程输入不受影响）；同时保留**焦点移入自动弹出**选项以兼容少数非标准应用。
+
 ### [1.3.1] - 2027-01-01
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -140,6 +147,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.3.2] - 2027-01-01
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Changed
+- Added **On-screen keyboard popup** mode in **Settings › Input method**, defaulting to **Press OK to show** (filters implicit D-pad focus popup requests with an explicit `DPAD_CENTER` fallback that suppresses accidental key input on key-up, while remote phone typing stays available anytime), with an **Auto-show on focus** option retained for legacy apps.
 
 ### [1.3.1] - 2027-01-01
 

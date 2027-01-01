@@ -81,4 +81,13 @@ class MdnsAuthTest {
         assertEquals(6666, Net.pickPort { it == 6666 })
         assertEquals(null, Net.pickPort { false })
     }
+
+    @Test
+    fun filtersImplicitKeyboardShowWhenExplicitOnlyEnabled() {
+        // InputMethod.SHOW_EXPLICIT == 1
+        assertFalse(BbIme.shouldShowInputView(flags = 0, explicitOnly = true))
+        assertTrue(BbIme.shouldShowInputView(flags = 1, explicitOnly = true))
+        assertTrue(BbIme.shouldShowInputView(flags = 0, explicitOnly = false))
+        assertTrue(BbIme.shouldShowInputView(flags = 1, explicitOnly = false))
+    }
 }

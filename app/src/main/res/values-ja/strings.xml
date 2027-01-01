@@ -303,6 +303,10 @@
     <string name="kb_server_no_net">未接続</string>
     <string name="kb_server_port_busy">ポート使用中</string>
     <string name="kb_server_failed">サービス停止中</string>
+    <string name="ime_popup_title">テレビキーボードの表示方法</string>
+    <string name="ime_popup_explicit">決定キーで表示</string>
+    <string name="ime_popup_auto">フォーカス時に自動表示</string>
+    <string name="ime_popup_note">方向キーで入力欄を通過する際の誤表示を防ぎます。スマホからのリモート入力には影響しません。</string>
     <string name="kb_lang">中/英</string>
     <string name="kb_space">スペース</string>
     <string name="main_scan">QR コードで接続</string>

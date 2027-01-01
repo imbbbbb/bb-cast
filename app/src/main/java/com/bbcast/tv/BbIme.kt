@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.content.Context
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputMethod
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import java.util.concurrent.Executors
@@ -40,6 +42,8 @@ class BbIme : InputMethodService() {
     private var phoneComposing = false
     /** OK 键长按（长按退格 = 清空）时，松开不再算一次单击 */
     private var longPressed = false
+    /** 由按确定键兜底拉起键盘时，吞掉紧随其后的同一次 OK 松手事件，防止误输入默认选中的字母 */
+    private var swallowNextCenterUp = false
 
     override fun onCreate() {
         super.onCreate()
@@ -56,6 +60,12 @@ class BbIme : InputMethodService() {
 
     // 横屏时系统默认把输入框放大成全屏编辑，挡住应用界面；设计稿是键盘浮在应用下方
     override fun onEvaluateFullscreenMode() = false
+
+    // 默认“按确定后弹出”：拦截方向键路过输入框时的隐式请求，仅放行显式 SHOW_EXPLICIT（或由 onKeyDown OK 键兜底调出）
+    override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean {
+        if (!shouldShowInputView(flags, explicitShowOnly(this))) return false
+        return super.onShowInputRequested(flags, configChange)
+    }
 
     override fun onCreateInputView(): View {
         keyboard = Keyboard(this) { onKey(it) }
@@ -189,7 +199,20 @@ class BbIme : InputMethodService() {
     // ---------- 电视键盘 ----------
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (!isInputViewShown) return super.onKeyDown(keyCode, event)
+        if (!isInputViewShown) {
+            // “按确定后弹出”模式下，若焦点在输入框内且键盘未显示，按 OK 键兜底显式调出键盘
+            // （兼容少数老旧/侧载应用点击输入框只传 SHOW_IMPLICIT 而不传 SHOW_EXPLICIT 的情况）
+            if (explicitShowOnly(this) && input.active &&
+                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) &&
+                event.repeatCount == 0
+            ) {
+                swallowNextCenterUp = true
+                // requestShowSelf(0) 表示非 SHOW_IMPLICIT 的显式请求，系统会以 InputMethod.SHOW_EXPLICIT 回调 onShowInputRequested
+                requestShowSelf(0)
+                return true
+            }
+            return super.onKeyDown(keyCode, event)
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> keyboard.move(0, -1)
             KeyEvent.KEYCODE_DPAD_DOWN -> keyboard.move(0, 1)
@@ -217,9 +240,15 @@ class BbIme : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (isInputViewShown && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)) {
-            if (!longPressed && !event.isCanceled) keyboard.press()
-            return true
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (swallowNextCenterUp) {
+                swallowNextCenterUp = false
+                return true
+            }
+            if (isInputViewShown) {
+                if (!longPressed && !event.isCanceled) keyboard.press()
+                return true
+            }
         }
         if (isInputViewShown && keyCode in DPAD) return true
         return super.onKeyUp(keyCode, event)
@@ -398,7 +427,18 @@ class BbIme : InputMethodService() {
 
     companion object {
         @Volatile var instance: BbIme? = null
+        private const val PREF_EXPLICIT_ONLY = "imeExplicitOnly"
         private val NO_ACTION = Msg(R.string.raw, "")
         private val DPAD = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        /** 默认按确定后弹出键盘，防止方向键路过输入框时自动弹窗打断导航 */
+        fun explicitShowOnly(ctx: Context): Boolean =
+            ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE).getBoolean(PREF_EXPLICIT_ONLY, true)
+
+        fun setExplicitShowOnly(ctx: Context, explicitOnly: Boolean) =
+            ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE).edit().putBoolean(PREF_EXPLICIT_ONLY, explicitOnly).apply()
+
+        fun shouldShowInputView(flags: Int, explicitOnly: Boolean): Boolean =
+            !explicitOnly || (flags and InputMethod.SHOW_EXPLICIT) != 0
     }
 }

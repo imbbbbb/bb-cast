@@ -303,6 +303,10 @@
     <string name="kb_server_no_net">네트워크 없음</string>
     <string name="kb_server_port_busy">포트 사용 중</string>
     <string name="kb_server_failed">서버 중지됨</string>
+    <string name="ime_popup_title">TV 키보드 표시 방식</string>
+    <string name="ime_popup_explicit">확인 키로 표시</string>
+    <string name="ime_popup_auto">포커스 시 자동 표시</string>
+    <string name="ime_popup_note">방향키로 입력창을 지나갈 때 키보드가 자동으로 뜨는 것을 방지합니다. 휴대폰 원격 입력에는 영향이 없습니다.</string>
     <string name="kb_lang">中/EN</string>
     <string name="kb_space">스페이스</string>
     <string name="main_scan">QR 코드로 연결</string>

@@ -303,6 +303,10 @@
     <string name="kb_server_no_net">未连接网络</string>
     <string name="kb_server_port_busy">端口均被占用</string>
     <string name="kb_server_failed">网页服务未运行</string>
+    <string name="ime_popup_title">电视键盘弹出方式</string>
+    <string name="ime_popup_explicit">按确定后弹出</string>
+    <string name="ime_popup_auto">焦点移入自动弹出</string>
+    <string name="ime_popup_note">防止方向键路过输入框时误弹键盘；不影响手机网页远程输入</string>
     <string name="kb_lang">中/英</string>
     <string name="kb_space">空格</string>
     <string name="main_scan">扫码连接</string>
