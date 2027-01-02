@@ -60,7 +60,8 @@ if git remote get-url origin 2>/dev/null | grep -q "$REPO"; then
   git push origin "v$NAME"
 fi
 gh release create "v$NAME" "$DIST/$APK" "$DIST/latest.json" --repo "$REPO" --title "BB Cast $NAME" --notes "$BODY"
-# pages.yml 已监听 release: published；此处等待校验远端直链 SHA-256 一致
+# github-pages 环境仅允许 main 分支部署，发版后显式触发 main 分支同步同源直链
+gh workflow run pages.yml --repo "$REPO" --ref main
 REMOTE_SHA=$(curl -fsSL "https://github.com/$REPO/releases/download/v$NAME/$APK" | shasum -a 256 | cut -d' ' -f1)
 [ "$REMOTE_SHA" = "$SHA" ] || { echo "✗ 远端 Release APK 哈希不匹配：$REMOTE_SHA"; exit 1; }
 echo "✓ 已发布并校验通过：https://github.com/$REPO/releases/tag/v$NAME"

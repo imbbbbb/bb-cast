@@ -1,4 +1,4 @@
-# site/、本工作流变更或发布新 Release 时自动构建（同源内嵌最新 Release APK 与 latest.json）并部署 GitHub Pages
+# site/ 或本工作流变更，以及发版后由 workflow_dispatch (main) 触发构建并部署 GitHub Pages（同源内嵌最新 Release APK 与 latest.json）
 name: pages
 
 on:
@@ -7,8 +7,6 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
