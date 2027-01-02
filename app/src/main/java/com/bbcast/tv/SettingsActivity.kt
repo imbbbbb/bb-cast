@@ -126,8 +126,8 @@ class SettingsActivity : Activity() {
         val imeIsOurs = Setup.ime.done(this)
         val availVer = (Update.state as? Update.State.Available)?.latest?.versionName.orEmpty()
         val remote = "${Remote.mode()} ${Remote.connecting} ${Remote.error} $imeIsOurs $availVer"
-        // 设备、在线状态、遥控或新版本状态变了才重建导航和设备列表，避免焦点所在的按钮每秒闪一下
-        val key = "$page $remote " + list.joinToString { "${it.token}${Clients.online(it.token)}" }
+        // 设备、在线状态、权限、遥控或新版本状态变了才重建导航和设备列表，避免焦点所在的按钮每秒闪一下
+        val key = "$page $remote " + list.joinToString { "${it.token}${Clients.online(it.token)}${it.canInstall}" }
         if (key == shown) return
         shown = key
         val focused = currentFocus?.tag
@@ -458,6 +458,18 @@ class SettingsActivity : Activity() {
             compoundDrawablePadding = Ui.dp(context, 5f)
             Ui.setLeading(this, Ui.dot(if (online) Ui.DOT_OK else Ui.DOT_IDLE), 7f)
         }, LinearLayout.LayoutParams(Ui.dp(this, 58f), LinearLayout.LayoutParams.WRAP_CONTENT))
+        val perm = TextView(this, null, 0, R.style.Btn_Small).apply {
+            text = getString(if (d.canInstall) R.string.dev_perm_full else R.string.dev_perm_guest)
+            id = View.generateViewId()
+            tag = "perm/${d.token}"
+            compoundDrawablePadding = Ui.dp(context, 5f)
+            if (d.canInstall) Ui.setLeading(this, Ui.dot(Ui.DOT_OK), 6f)
+            setOnClickListener { Auth.setCanInstall(d.token, !d.canInstall); render() }
+        }
+        Ui.scaleOnFocus(perm)
+        row.addView(perm, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = Ui.dp(this@SettingsActivity, 8f)
+        })
         val remove = TextView(this, null, 0, R.style.Btn_Small_Red).apply {
             text = getString(R.string.btn_remove)
             id = View.generateViewId()

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 电视主界面：正常连接页、“打不开”帮助面板与整屏错误状态 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -90,6 +91,7 @@
                         android:layout_width="163dp"
                         android:layout_height="163dp"
                         android:background="@drawable/bg_round"
+                        android:contentDescription="@null"
                         android:padding="10dp" />
 
                     <TextView
@@ -129,10 +131,12 @@
 
                         <LinearLayout
                             android:id="@+id/btnHelp"
-                            style="@style/IconBtn">
+                            style="@style/IconBtn"
+                            tools:ignore="UseCompoundDrawables">
 
                             <ImageView
                                 style="@style/IconBtn.Circle"
+                                android:contentDescription="@null"
                                 android:src="@drawable/ic_help" />
 
                             <TextView
@@ -144,10 +148,12 @@
                         <LinearLayout
                             android:id="@+id/btnSettings"
                             style="@style/IconBtn"
-                            android:layout_marginStart="19dp">
+                            android:layout_marginStart="19dp"
+                            tools:ignore="UseCompoundDrawables">
 
                             <ImageView
                                 style="@style/IconBtn.Circle"
+                                android:contentDescription="@null"
                                 android:src="@drawable/ic_gear" />
 
                             <TextView
@@ -159,10 +165,12 @@
                         <LinearLayout
                             android:id="@+id/btnCheck"
                             style="@style/IconBtn"
-                            android:layout_marginStart="19dp">
+                            android:layout_marginStart="19dp"
+                            tools:ignore="UseCompoundDrawables">
 
                             <ImageView
                                 style="@style/IconBtn.Circle"
+                                android:contentDescription="@null"
                                 android:src="@drawable/ic_pulse" />
 
                             <TextView
@@ -232,7 +240,8 @@
                     <Space
                         android:layout_width="0dp"
                         android:layout_height="0dp"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        tools:ignore="NestedWeights" />
 
                     <!-- 下边距 6dp：与左栏图标按钮文字的底边对齐（IconBtn 下内边距 6dp） -->
                     <LinearLayout
@@ -262,6 +271,7 @@
                     android:id="@+id/errorIcon"
                     android:layout_width="77dp"
                     android:layout_height="77dp"
+                    android:contentDescription="@null"
                     android:padding="18dp" />
 
                 <TextView
@@ -328,6 +338,7 @@
         <ImageView
             android:layout_width="15dp"
             android:layout_height="15dp"
+            android:contentDescription="@null"
             android:src="@drawable/ic_alert"
             android:tint="#FFFF9F0A" />
 

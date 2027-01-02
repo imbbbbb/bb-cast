@@ -20,6 +20,8 @@
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- 索尼 IP 控制是电视本机的 http 接口 -->
     <application
@@ -27,13 +29,15 @@
         android:label="BB Cast"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
+        android:supportsRtl="false"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="sensorLandscape">
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -44,17 +48,20 @@
         <activity
             android:name=".CheckActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
 
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
 
         <activity
             android:name=".GuideActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi" />
 
         <activity
             android:name=".InstallBridgeActivity"

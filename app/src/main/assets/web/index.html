@@ -247,7 +247,9 @@
   .shotcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .desk .shotcol { gap: 14px; }
   .meta button { color: var(--blue2); font-size: 12.5px; min-height: 32px; }
-  body:not(.desk) .pad { width: 200px; height: 200px; margin: 0 auto; }
+  body:not(.desk) .pad { width: 184px; height: 184px; margin: 0 auto; }
+  body:not(.desk) .rcol { gap: 11px; }
+  body:not(.desk) .mbar button { height: 36px; }
   .bigshot { position: relative; border-radius: 16px; aspect-ratio: 16/9; }
   .bigshot .tm { position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--ink2); background: rgba(0,0,0,.6); padding: 3px 8px; border-radius: 6px; }
   .rcol { display: flex; flex-direction: column; gap: 16px; }
@@ -273,11 +275,36 @@
   .tpad::after { content: attr(data-hint); position: absolute; left: 18px; right: 18px; bottom: 16px; text-align: center;
     font-size: 12px; line-height: 1.4; color: var(--ink4); pointer-events: none; transition: opacity .2s; }
   .tpad.active::after { opacity: .35; }
-  body:not(.desk) #p-remote.touch .shotcol, body:not(.desk) #p-remote.touch .rk-sec { display: none; }
+  body:not(.desk) #p-remote.touch .shotcol, body:not(.desk) #p-remote.touch .rk-sec, body:not(.desk) #p-remote.touch .mbar { display: none; }
   body:not(.desk) #p-remote.touch .rcol { flex: 1; }
   body:not(.desk) #p-remote.touch .rg { grid-template-columns: repeat(4,1fr); gap: 10px; }
   body:not(.desk) #p-remote.touch .rk { max-width: 54px; font-size: 19px; }
   .desk .tpad { flex: none; min-height: 0; height: 260px; cursor: crosshair; }
+  /* 发送链接栏、媒体播放键与已保存文件列表 */
+  .urlbar { display: flex; gap: 8px; align-items: center; }
+  .urlbar input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: var(--fill); color: var(--ink); font-size: 16px; outline: none; }
+  .urlbar input:focus { border-color: var(--blue2); }
+  .urlbar button { height: 42px; padding: 0 16px; border-radius: 12px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+  .mbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .mbar button { height: 40px; border-radius: 12px; background: var(--fill); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .mbar button:active { background: rgba(255,255,255,.22); }
+  .mbar .mplay { background: var(--fill2); }
+  .obtn.link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .srow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 11px 14px; background: var(--fill); border-radius: 12px; }
+  .srow b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .srow small { display: block; font-size: 12px; color: var(--ink3); margin-top: 2px; }
+  .srow .end { display: flex; gap: 6px; align-items: center; }
+  .approw .end { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .rhead { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; }
+  .sleepbtn { height: 32px; padding: 0 11px; border-radius: 99px; background: var(--fill); color: var(--ink3); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sleepbtn.on { background: rgba(41,151,255,.22); color: #64b5ff; }
+  .favapps { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .favapps::-webkit-scrollbar { display: none; }
+  .favchip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px 0 6px; border-radius: 99px; background: var(--fill); color: var(--ink); font-size: 12px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+  .favchip img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
+  .apstar { width: 32px; height: 32px; border-radius: 8px; background: transparent; color: var(--ink4); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .apstar.on { color: #ffd60a; }
+  .apstar.on svg { fill: #ffd60a; }
 </style>
 </head>
 <body>
@@ -302,6 +329,12 @@
   <symbol id="i-apps" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/></symbol>
+  <symbol id="i-mprev" viewBox="0 0 24 24"><path d="M6 6v12M18 6l-9 6 9 6z"/></symbol>
+  <symbol id="i-mrew" viewBox="0 0 24 24"><path d="M11 7l-7 5 7 5V7zm9 0l-7 5 7 5V7z"/></symbol>
+  <symbol id="i-mplay" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7V5zm12 1v12"/></symbol>
+  <symbol id="i-mff" viewBox="0 0 24 24"><path d="M13 7l7 5-7 5V7zM4 7l7 5-7 5V7z"/></symbol>
+  <symbol id="i-mnext" viewBox="0 0 24 24"><path d="M18 6v12M6 6l9 6-9 6z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
 </svg>
 
 <!-- 授权完成前只显示这一块：连接中 / 等待电视确认 / 未获授权 -->
@@ -356,9 +389,15 @@
         <span class="mobile-label" data-i18n="choose_apk">选择 APK</span>
       </button>
       <input type="file" id="file" multiple hidden>
+      <div class="urlbar" id="urlBar">
+        <input type="url" id="urlInput" placeholder="粘贴网页链接或 APK 下载地址…" data-i18n-ph="url_ph" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="button" id="urlSend" data-i18n="url_send">打开 / 下载</button>
+      </div>
       <div class="hint" id="pushHint"></div>
       <div class="recent-t" id="pushHead" hidden><span data-i18n="push_records">推送记录</span><button id="clearPushes" data-i18n="clear_records">清除记录</button></div>
       <div class="list" id="files"></div>
+      <div class="recent-t" id="savedHead" hidden><span data-i18n="saved_files_title">已保存文件（Download/BBCast）</span><button id="refreshSaved" data-i18n="refresh">刷新</button></div>
+      <div class="list" id="savedFiles"></div>
       <p class="note" data-i18n="push_note">电视上确认接收后才开始传输。文件只在局域网内传输，不经过任何云端服务器。</p>
     </section>
 
@@ -393,9 +432,13 @@
         <div class="kh desk-only"><span><span class="kc">←</span><span class="kc">→</span><span class="kc">↑</span><span class="kc">↓</span><span data-i18n="kh_move">移动</span></span><span><span class="kc">⏎</span><span data-i18n="kh_ok">确定</span></span><span><span class="kc">esc</span><span data-i18n="kh_back">返回</span></span><span><span class="kc" data-i18n="kh_space_key">空格</span><span data-i18n="kh_play">播放 / 暂停</span></span><span id="shotHint" data-i18n="shot_hint">点击画面刷新截屏</span></div>
       </div>
       <div class="rcol">
-        <div class="rseg" role="tablist">
-          <button role="tab" data-rmode="keys" aria-selected="true" data-i18n="rm_keys">按键</button>
-          <button role="tab" data-rmode="touch" aria-selected="false" data-i18n="rm_touch">触控</button>
+        <div class="favapps" id="favApps" hidden></div>
+        <div class="rhead">
+          <div class="rseg" role="tablist">
+            <button role="tab" data-rmode="keys" aria-selected="true" data-i18n="rm_keys">按键</button>
+            <button role="tab" data-rmode="touch" aria-selected="false" data-i18n="rm_touch">触控</button>
+          </div>
+          <button class="sleepbtn" id="sleepBtn" type="button" title="睡眠定时待机" data-i18n-title="sleep_title"><svg class="ic"><use href="#i-moon"/></svg><span id="sleepLabel" data-i18n="sleep_off">定时</span></button>
         </div>
         <div class="pad" id="pad">
           <button class="u" data-key="UP" aria-label="上" data-i18n-aria="k_up"><svg class="ic"><use href="#i-up"/></svg></button>
@@ -412,6 +455,13 @@
           <button class="rk rk-sec" data-key="SETTINGS" aria-label="电视设置" title="电视设置" data-i18n-aria="k_settings" data-i18n-title="k_settings"><svg class="ic"><use href="#i-gear"/></svg></button>
           <button class="rk rk-sec" data-key="MUTE" id="muteKey" aria-label="静音" title="静音" data-i18n-aria="k_mute" data-i18n-title="k_mute"><svg class="ic"><use href="#i-mute"/></svg></button>
           <button class="rk" id="toInput" aria-label="打字" title="打字" data-i18n-aria="k_type" data-i18n-title="k_type"><svg class="ic"><use href="#i-kb"/></svg></button>
+        </div>
+        <div class="mbar">
+          <button data-key="MEDIA_PREV" aria-label="上一曲" title="上一曲" data-i18n-aria="k_media_prev" data-i18n-title="k_media_prev"><svg class="ic"><use href="#i-mprev"/></svg></button>
+          <button data-key="MEDIA_REW" aria-label="快退" title="快退" data-i18n-aria="k_media_rew" data-i18n-title="k_media_rew"><svg class="ic"><use href="#i-mrew"/></svg></button>
+          <button class="mplay" data-key="MEDIA_PLAY_PAUSE" aria-label="播放 / 暂停" title="播放 / 暂停" data-i18n-aria="k_media_play" data-i18n-title="k_media_play"><svg class="ic"><use href="#i-mplay"/></svg></button>
+          <button data-key="MEDIA_FF" aria-label="快进" title="快进" data-i18n-aria="k_media_ff" data-i18n-title="k_media_ff"><svg class="ic"><use href="#i-mff"/></svg></button>
+          <button data-key="MEDIA_NEXT" aria-label="下一曲" title="下一曲" data-i18n-aria="k_media_next" data-i18n-title="k_media_next"><svg class="ic"><use href="#i-mnext"/></svg></button>
         </div>
         <div class="vol" id="vol">
           <button data-key="VOL_DOWN" aria-label="音量减小" data-i18n-aria="k_vol_down">−</button>

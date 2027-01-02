@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -26,6 +27,7 @@ import kotlin.math.abs
  * 第一行往上进入候选栏）；触屏设备上也可以直接点击按键、候选词和翻页键，长按退格清空。
  * 左边的二维码块只用来扫，不能选中（设计稿是按 OK 放大；二维码已经够大，选中它只会多按一下）。
  */
+@SuppressLint("ViewConstructor")
 class Keyboard(ctx: Context, private val onKey: (Key) -> Unit) : LinearLayout(ctx) {
     sealed class Key {
         data class Text(val text: String) : Key()

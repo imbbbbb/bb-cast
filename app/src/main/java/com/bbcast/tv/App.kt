@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -38,10 +39,12 @@ class App : Application() {
 
     companion object {
         /** 按电视系统语言生成文字（日志、没有界面的代码）；系统语言变了它的资源也跟着变 */
+        @SuppressLint("StaticFieldLeak")
         lateinit var ctx: Context
             private set
 
         /** 当前处在前台的 BB Cast 界面：无障碍不可用时供接收与授权确认框在前台界面内回退弹出 */
+        @SuppressLint("StaticFieldLeak")
         @Volatile var topActivity: Activity? = null
             private set
     }

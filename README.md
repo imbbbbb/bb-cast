@@ -5,11 +5,11 @@
 
 **Source-available. Free for noncommercial use; commercial use requires a separate license.** See [License](#license).
 
-English · [简体中文](README.zh-CN.md) · [Website](https://imbbbbb.github.io/bb-cast/) · [Releases](https://github.com/imbbbbb/bb-cast/releases)
+English · [简体中文](README.zh-CN.md) · [Local API](docs/API.md) · [Website](https://imbbbbb.github.io/bb-cast/) · [Releases](https://github.com/imbbbbb/bb-cast/releases)
 
 BB Cast is an app for Android TVs and TV boxes. It serves a web page on your local network (port `6688`, also reachable via `bbcast.local:6688` over mDNS). Open it in a browser on your phone or computer to push and install APKs, type text into the TV, and use your phone as a remote. Pushing, typing and remote control stay on your local network; the only thing that goes online is the check for new versions (see [Online updates](#online-updates)).
 
-Current version: `1.3.2`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: `1.4.0`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8a`). Tested mainly on Sony TVs (Android 12). See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Features
 
@@ -18,7 +18,15 @@ Current version: `1.3.2`. Supports Android 9 and later (`armeabi-v7a`, `arm64-v8
 - **Remote control**: D-pad, OK, Back, Home, Menu, volume, mute, TV settings and standby; hold the D-pad or volume keys to repeat. On phones the TV screenshot preview collapses into a compact top bar by default so the D-pad, navigation keys and volume all fit on one screen (tap to expand and remember your preference). Switch the remote tab to **Trackpad** for a translucent dot cursor (slide to move, tap to click, two-finger scroll, press-and-hold; supports full-screen touch and press-and-drag under ADB debugging, and accessibility node clicks in other modes for sideloaded phone apps). On a computer you can use both the keyboard and mouse.
 - **Installed apps**: browse launchable apps on the TV (including sideloaded phone apps without a TV banner) from the web **Apps** tab with search, user/all filtering, real app icons, one-tap launch, and confirmation-modal protected Android uninstall.
 - **Several TVs**: when more than one TV on your network runs BB Cast, you can switch between them on the web page.
-- **Device authorization & quick access**: scanning the QR code on the TV lets you in right away (using `?k=` query parameters plus 1-year Cookie + `localStorage` dual persistence so previously authorized phones stay remembered even if browser storage is cleared, with automatic unique-device deduplication). A new device that types the address by hand must be allowed on the TV. Allowed devices can be removed in TV settings. You can also visit `http://bbcast.local:6688` over mDNS and add the web page to your phone's Home Screen (PWA) so it keeps working even if your TV's LAN IP changes.
+- **Device authorization & quick access**: scanning the QR code on the TV lets you in right away (using `?k=` query parameters, automatic pairing-key rotation after each successful scan so leaked QR screenshots expire immediately, 1-year Cookie + `localStorage` dual persistence, and automatic unique-device deduplication). A new device that types the address by hand must be allowed on the TV. Allowed devices can be removed in TV settings. You can also visit `http://bbcast.local:6688` over mDNS and add the web page to your phone's Home Screen (PWA) so it keeps working even if your TV's LAN IP changes. Because LAN traffic uses plain HTTP, BB Cast is intended for trusted home networks only.
+
+## Verified Devices
+
+| Device / Environment | OS & ABI | Push & Install | Remote Typing | Remote & Screenshot | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Sony BRAVIA 4K (e.g. XR-75X90J) | Android 12 (`armeabi-v7a`) | ✓ | ✓ | ✓ (incl. IP Control) | Primary reference device |
+| Xiaomi TV S65 Mini LED (`MiTV-MFTR0`) | HyperOS Android 14 (`armeabi-v7a`) | ✓ (`ACTION_VIEW` fallback) | ✓ (in-process IME recovery in 1.3.1+) | ✓ (ADB Enhanced) | HyperOS background kill recovery pending further real-device feedback |
+| Android TV 13 Emulator (`tv33`) | Android 13 (`arm64-v8a`) | ✓ (incl. splits & files) | ✓ | ✓ | Full automated E2E suite per release |
 - **Self-check and diagnostics**: the self-check page on the TV shows the device model, Android version, supported app ABI (32-bit / 64-bit), real TV system memory (`used / total GB`), and app CPU usage with core count, lists whether each feature works and why not, and jumps to the setting that fixes it. From the web page you can export a diagnostics file with the TV brand and model, Android version, the state of the input method, accessibility and other settings, the self-check results and logs. Private details are removed on export (TV name, Wi-Fi name and device names become `<名称>`, IP addresses keep only the first two parts, no tokens, keys or password-field content), so you can attach it to a GitHub issue as is.
 - **About**: the last item in the TV settings shows the version with inline update status, device model & supported app architecture, a single smart update button on the right, and a QR code linking to the project website (generated on the TV, no network needed). The web page also links to GitHub and author contact at the bottom.
 - **Languages**: English, Simplified Chinese, Traditional Chinese, Japanese and Korean. The TV follows the TV's system language and the web page follows your browser; other languages show English. The TV keyboard only has pinyin and English: pinyin is the default in Simplified Chinese, English in the other languages (the 中 key still works and types Simplified Chinese). For Traditional Chinese, Japanese and Korean, type on your phone: anything your phone's keyboard can type works.

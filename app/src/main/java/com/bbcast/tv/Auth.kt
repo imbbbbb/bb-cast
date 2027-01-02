@@ -15,7 +15,7 @@ import java.security.SecureRandom
  * - 网页的接口和实时连接都要带设备令牌（请求头、参数或 Cookie）；令牌和配对码不写进日志和诊断。
  */
 object Auth {
-    /** via：qr 扫码，tv 电视上允许 */
+    /** via：qr 扫码（默认允许安装），tv 电视上允许（访客默认仅遥控与输入，可在设置里开放安装） */
     data class Device(
         val token: String,
         val name: String,
@@ -23,6 +23,7 @@ object Auth {
         val added: Long,
         val clientId: String = "",
         val lastIp: String = "",
+        val canInstall: Boolean = true,
     )
 
     sealed class Approval {
@@ -56,6 +57,7 @@ object Auth {
                 devices.add(Device(
                     d.getString("token"), name, via, d.getLong("added"),
                     d.optString("clientId", ""), d.optString("lastIp", ""),
+                    d.optBoolean("canInstall", true),
                 ))
             }
         } else {
@@ -73,10 +75,11 @@ object Auth {
     @Synchronized
     fun device(token: String?): Device? = if (token == null) null else devices.firstOrNull { equal(it.token, token) }
 
-    /** 扫码：配对码正确就登记为新设备（或更新同设备记录）并返回令牌 */
+    /** 扫码：配对码正确就登记为新设备（或更新同设备记录）并返回令牌，同时立即轮换新配对码使截屏旧码失效 */
     @Synchronized
     fun pairWithKey(key: String, name: String, clientId: String = "", ip: String = ""): String? {
         if (!equal(key, pairingKey)) return null
+        pairingKey = newSecret()
         return add(name, "qr", clientId, ip)
     }
 
@@ -100,6 +103,16 @@ object Auth {
         if (!allowed) synchronized(this) { refusedAt[ip] = System.currentTimeMillis() }
         Diag.log("授权请求：$name（$ip）${if (allowed) "已允许" else "未允许"}")
         return if (allowed) Approval.Allowed(add(name, "tv", clientId, ip)) else Approval.Refused(Msg(R.string.pair_denied))
+    }
+
+    @Synchronized
+    fun setCanInstall(token: String, allow: Boolean) {
+        val i = devices.indexOfFirst { it.token == token }
+        if (i < 0 || devices[i].canInstall == allow) return
+        devices[i] = devices[i].copy(canInstall = allow)
+        save()
+        Clients.broadcast()
+        Diag.log("设备 ${devices[i].name} 安装权限：${if (allow) "允许" else "仅遥控与输入"}")
     }
 
     @Synchronized
@@ -140,13 +153,18 @@ object Auth {
         return dropped
     }
 
+    internal fun resolveCanInstall(via: String, prevAllow: Boolean?): Boolean = prevAllow ?: (via == "qr")
+
     @Synchronized
     private fun add(name: String, via: String, clientId: String, ip: String): String {
         Privacy.note(name)
         val cid = clientId.take(64).filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        // 若同设备曾手动改过权限，重连时沿用旧权限；全新设备扫码默认允许安装、手动允许默认仅遥控输入
+        val prevAllow = devices.firstOrNull { cid.isNotEmpty() && it.clientId == cid }?.canInstall
         val replaced = deduplicate(devices, name, cid, ip) { Clients.online(it) }
         val token = newSecret()
-        devices.add(Device(token, name, via, System.currentTimeMillis(), cid, ip))
+        val canInstall = resolveCanInstall(via, prevAllow)
+        devices.add(Device(token, name, via, System.currentTimeMillis(), cid, ip, canInstall))
         save()
         replaced.forEach { Clients.disconnect(it) }
         Diag.log("新设备已授权：$name（$via${if (replaced.isNotEmpty()) "，已合并 ${replaced.size} 条旧记录" else ""}）")
@@ -158,7 +176,7 @@ object Auth {
             .put("pairingKey", pairingKey)
             .put("devices", JSONArray(devices.map {
                 JSONObject().put("token", it.token).put("name", it.name).put("via", it.via).put("added", it.added)
-                    .put("clientId", it.clientId).put("lastIp", it.lastIp)
+                    .put("clientId", it.clientId).put("lastIp", it.lastIp).put("canInstall", it.canInstall)
             }))
             .toString())
     }

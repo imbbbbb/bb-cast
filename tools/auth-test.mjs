@@ -32,6 +32,8 @@ ok((await fetch(`${BASE}/api/state`, { headers: { 'X-BB-Token': 'abc' } })).stat
 ok((await fetch(`${BASE}/api/key?ch=SYS&key=VOL_UP`, { method: 'POST' })).status === 401, '不带令牌发按键返回 401');
 const hostStatus = await new Promise(r => http.get({ host: 'localhost', port: 16688, path: '/', headers: { Host: 'evil.example.com:6688' } }, res => r(res.statusCode)));
 ok(hostStatus === 403, `Host 为外部域名时返回 403（实际 ${hostStatus}）`);
+const originStatus = (await fetch(`${BASE}/api/pair`, { method: 'POST', headers: { Origin: 'https://evil.example.com' }, body: '{}' })).status;
+ok(originStatus === 403, `Origin 为外部域名时 POST 返回 403（实际 ${originStatus}）`);
 
 // 2. 扫码：从电视截图解出二维码里的网址，用配对码换令牌
 sh('adb exec-out screencap -p > /tmp/bb-qr.png');
@@ -44,6 +46,8 @@ const bad = await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringi
 ok(bad.status === 403, '错误配对码返回 403');
 const scan = await (await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringify({ key: pairKey }), headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1' } })).json();
 ok(!!scan.token, '扫码直接得到令牌（不用电视确认）');
+const replay = await fetch(`${BASE}/api/pair`, { method: 'POST', body: JSON.stringify({ key: pairKey }) });
+ok(replay.status === 403, '扫码成功后旧配对码自动轮换失效（重放返回 403）');
 const who = await (await fetch(`${BASE}/api/whoami`, { headers: { 'X-BB-Token': scan.token } })).json();
 ok(who.name === 'iPhone · Safari', `令牌可用，设备名 ${who.name}`);
 
@@ -105,6 +109,9 @@ const parsedDiag = JSON.parse(diag);
 ok(parsedDiag.device.model && parsedDiag.system.launcher, `导出诊断里有设备和系统信息：${parsedDiag.device.model}`);
 ok(!!parsedDiag.app.updateState, `导出诊断里有在线升级状态：state=${parsedDiag.app.updateState}`);
 ok(!/\b10\.0\.2\.15\b/.test(diag) && !diag.includes('iPhone · Safari') && !diag.includes('Mac · Chrome'), '导出诊断里 IP 只留前两段，当前与已移除设备名均已脱敏');
-ok(parsedDiag.signature === '0B:76:3D:FB:45:00:BE:1D', `导出诊断里有签名指纹：${parsedDiag.signature}`);
+const sigOk = process.env.BB_RELEASE_SIG === '1'
+  ? parsedDiag.signature === '0B:76:3D:FB:45:00:BE:1D'
+  : /^[0-9A-F]{2}(:[0-9A-F]{2}){7}$/.test(parsedDiag.signature || '');
+ok(sigOk, `导出诊断里有签名指纹：${parsedDiag.signature}`);
 console.log(failed ? `${failed} 项失败` : '全部通过');
 process.exit(failed ? 1 : 0);

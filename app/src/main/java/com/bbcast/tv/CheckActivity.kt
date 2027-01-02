@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -28,6 +29,7 @@ class CheckActivity : Activity() {
         }
     }
 
+    @SuppressLint("SetTextI18n")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_check)

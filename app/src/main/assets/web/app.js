@@ -8,10 +8,18 @@ applyI18n();
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
-// 地址里的 p 指定起始页：电视键盘页的二维码带 p=input，从别的电视切过来时带切换前所在的页。
-// authorize 会清掉地址栏里的参数，先读出来
-const startParam = new URLSearchParams(location.search).get('p') ?? new URLSearchParams(location.hash.slice(1)).get('p');
-const startPage = ['upload', 'input', 'remote', 'apps'].includes(startParam) ? startParam : null;
+// 地址里的 p 指定起始页；同时在 authorize 清掉地址栏前提取 PWA Web Share Target 分享参数
+const initQuery = new URLSearchParams(location.search);
+const startParam = initQuery.get('p') ?? new URLSearchParams(location.hash.slice(1)).get('p');
+const shareRawUrl = initQuery.get('share_url') || '';
+const shareRawText = initQuery.get('share_text') || '';
+const shareRawTitle = initQuery.get('share_title') || '';
+const sharedUrlMatch = (shareRawUrl || shareRawText).match(/https?:\/\/\S+/i)?.[0] || '';
+const sharedText = !sharedUrlMatch ? (shareRawText || shareRawTitle).trim() : '';
+const startPage = ['upload', 'input', 'remote', 'apps'].includes(startParam) ? startParam
+  : sharedUrlMatch ? 'upload'
+  : sharedText ? 'input'
+  : null;
 
 // ---------- 授权 ----------
 const gate = $('#gate');
@@ -85,6 +93,7 @@ function go(p) {
   }
   // 电脑版常驻截屏大图，手机版仅在已展开时自动截屏
   if (p === 'remote' && !lastShot && shotOk() && (isDesk() || shotOpen)) shoot();
+  if (p === 'upload') loadSavedFiles(true);
   if (p === 'apps') loadApps();
 }
 $$('[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
@@ -110,6 +119,7 @@ function renderPeers() {
   $('#tvMenuPeers').replaceChildren(...links('tvrow'));
   $('#tvPick').classList.toggle('multi', tv.peers.length > 0);
   if (!tv.peers.length) $('#tvMenu').hidden = true;
+  if (appsLoaded) renderApps();
 }
 $('#tvPick').onclick = () => { $('#tvMenu').hidden = !$('#tvMenu').hidden; };
 
@@ -186,6 +196,10 @@ function render() {
   renderPushes();
   renderInput();
   renderPeers();
+  renderSleep();
+  if (favAppPkgs.length && !appsLoaded) loadApps(true);
+  else renderFavApps();
+  if (page === 'upload') maybeReloadSaved();
   if (page === 'apps' && appsLoaded && tv.appsGen !== lastAppsGen) loadApps(true);
   // 打开页面时还没收到状态，不知道能不能截屏；收到后补截第一张（手机版仅在展开态）
   if (page === 'remote' && !lastShot && shotOk() && (isDesk() || shotOpen)) shoot();
@@ -276,6 +290,27 @@ for (const b of $$('[data-key]')) {
   b.addEventListener('click', e => { if (e.detail === 0) key(k); });
 }
 $('#toInput').onclick = () => go('input');
+
+// ---------- 睡眠定时待机 ----------
+const SLEEP_STEPS = [30, 60, 90, 0];
+function renderSleep() {
+  const at = tv?.sleepAt ?? 0;
+  const leftMin = at > Date.now() ? Math.max(1, Math.ceil((at - Date.now()) / 60000)) : 0;
+  $('#sleepBtn').classList.toggle('on', leftMin > 0);
+  $('#sleepLabel').textContent = leftMin > 0 ? t('sleep_left', leftMin) : t('sleep_off');
+}
+$('#sleepBtn').onclick = async () => {
+  const at = tv?.sleepAt ?? 0;
+  const cur = at > Date.now() ? Math.ceil((at - Date.now()) / 60000) : 0;
+  const next = cur <= 0 ? 30 : cur <= 35 ? 60 : cur <= 65 ? 90 : 0;
+  try {
+    const r = await (await api(`/api/sleep?minutes=${next}`, { method: 'POST' })).json();
+    if (tv) tv.sleepAt = r.sleepAt ?? 0;
+    renderSleep();
+    flash([r.result || '', '']);
+  } catch {}
+};
+setInterval(renderSleep, 30000);
 
 // ---------- 触控板（虚拟鼠标） ----------
 function setRmode(m) {
@@ -525,10 +560,10 @@ $('#save').onclick = async e => {
     }
   }
 };
-let pendingUninstall = null;
+let pendingAppAction = null;
 function syncMask() { $('#mask').hidden = $('#sheet').hidden && $('#confirmDlg').hidden; }
 function sheet(open) { $('#sheet').hidden = !open; syncMask(); }
-function closeConfirm() { pendingUninstall = null; $('#confirmDlg').hidden = true; syncMask(); }
+function closeConfirm() { pendingAppAction = null; $('#confirmDlg').hidden = true; syncMask(); }
 // 手机版：看大图、存储
 $('#viewShot').onclick = () => { if (shotUrl) sheet(true); else if (shotOk()) { sheet(true); shoot(); } };
 $('#again').onclick = shoot;
@@ -536,9 +571,9 @@ $('#mask').onclick = () => { sheet(false); closeConfirm(); };
 $('.grab').onclick = () => sheet(false);
 $('#dlgCancel').onclick = closeConfirm;
 $('#dlgOk').onclick = () => {
-  const pkg = pendingUninstall;
+  const act = pendingAppAction;
   closeConfirm();
-  if (pkg) appAction(pkg, 'uninstall');
+  if (act) appAction(act.pkg, act.action);
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#confirmDlg').hidden) closeConfirm(); });
 
@@ -866,6 +901,79 @@ async function pushAction(id, action) {
   pushHint.textContent = (await r.json()).result;
 }
 
+// 发送网页链接或 APK 下载链接到电视
+const urlInput = $('#urlInput');
+async function sendUrl() {
+  const url = urlInput.value.trim();
+  if (!url) return;
+  pushHint.textContent = '';
+  const btn = $('#urlSend');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/open-url', { method: 'POST', body: JSON.stringify({ url }) });
+    const body = await r.json();
+    pushHint.textContent = body.result || '';
+    if (r.ok && body.ok) urlInput.value = '';
+  } catch (e) {
+    pushHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('#urlSend').onclick = sendUrl;
+urlInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendUrl(); } });
+
+// 已保存普通文件管理（Download/BBCast/）
+let savedFiles = [];
+let lastSavedPushSig = '';
+function maybeReloadSaved() {
+  const sig = (tv?.pushes ?? []).filter(p => p.status === 'SAVED').map(p => p.id).join(',');
+  if (sig !== lastSavedPushSig) {
+    lastSavedPushSig = sig;
+    loadSavedFiles(true);
+  }
+}
+async function loadSavedFiles(silent = false) {
+  try {
+    const r = await api('/api/files');
+    if (!r.ok) return;
+    savedFiles = await r.json();
+    renderSavedFiles();
+  } catch (e) {
+    if (!silent) pushHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
+  }
+}
+function renderSavedFiles() {
+  $('#savedHead').hidden = !savedFiles.length;
+  $('#savedFiles').replaceChildren(...savedFiles.map(f => {
+    const el = document.createElement('div');
+    el.className = 'srow';
+    const mid = document.createElement('span');
+    mid.style.minWidth = '0';
+    const b = document.createElement('b');
+    b.textContent = f.name;
+    const sm = document.createElement('small');
+    sm.textContent = `${mb(f.size)} · ${day(f.time)}`;
+    mid.append(b, sm);
+    const end = document.createElement('span');
+    end.className = 'end';
+    end.append(
+      button(t('open'), 'obtn', async () => {
+        const r = await api('/api/files/open', { method: 'POST', body: JSON.stringify({ id: f.id }) });
+        pushHint.textContent = (await r.json()).result;
+      }),
+      button(t('delete_file'), 'obtn danger', async () => {
+        const r = await api(`/api/files?id=${encodeURIComponent(f.id)}`, { method: 'DELETE' });
+        pushHint.textContent = (await r.json()).result;
+        loadSavedFiles(true);
+      }),
+    );
+    el.append(mid, end);
+    return el;
+  }));
+}
+$('#refreshSaved').onclick = () => loadSavedFiles(false);
+
 // 清除推送记录：电视上只清已结束的，本页被拒绝的非 APK 一起清掉
 $('#clearPushes').onclick = () => {
   rejected.length = 0;
@@ -945,15 +1053,56 @@ let lastAppsGen = -1;
 let appsLoaded = false;
 let appsLoading = false;
 let appFilter = 'user';
+const FAV_APPS_KEY = 'bbcast-fav-apps';
+let favAppPkgs = (() => { try { return JSON.parse(localStorage.getItem(FAV_APPS_KEY) || '[]'); } catch { return []; } })();
 const appsHint = $('#appsHint');
 const appSearch = $('#appSearch');
 
-function openUninstallConfirm(app) {
-  pendingUninstall = app.pkg;
-  $('#dlgTitle').textContent = t('uninstall_dlg_title', app.name);
-  $('#dlgNote').textContent = t('uninstall_dlg_note', app.pkg);
+function saveFavApps() {
+  localStorage.setItem(FAV_APPS_KEY, JSON.stringify(favAppPkgs));
+  renderFavApps();
+}
+
+function toggleFavApp(pkg) {
+  const i = favAppPkgs.indexOf(pkg);
+  if (i >= 0) favAppPkgs.splice(i, 1);
+  else favAppPkgs.unshift(pkg);
+  saveFavApps();
+  renderApps();
+}
+
+function renderFavApps() {
+  const bar = $('#favApps');
+  const items = favAppPkgs.map(pkg => apps.find(a => a.pkg === pkg)).filter(Boolean);
+  bar.hidden = !items.length;
+  if (!items.length) return;
+  const tq = tokenQuery();
+  bar.replaceChildren(...items.map(a => {
+    const b = document.createElement('button');
+    b.className = 'favchip';
+    b.type = 'button';
+    const img = document.createElement('img');
+    img.src = `/api/apps/${encodeURIComponent(a.pkg)}/icon?${tq}`;
+    img.alt = '';
+    const sp = document.createElement('span');
+    sp.textContent = a.name;
+    b.append(img, sp);
+    b.onclick = () => appAction(a.pkg, 'open');
+    return b;
+  }));
+}
+
+function openAppConfirm(app, action, titleKey, noteKey, okKey) {
+  pendingAppAction = { pkg: app.pkg, action };
+  $('#dlgTitle').textContent = t(titleKey, app.name);
+  $('#dlgNote').textContent = t(noteKey, app.pkg);
+  $('#dlgOk').textContent = t(okKey);
   $('#confirmDlg').hidden = false;
   syncMask();
+}
+
+function openUninstallConfirm(app) {
+  openAppConfirm(app, 'uninstall', 'uninstall_dlg_title', 'uninstall_dlg_note', 'uninstall');
 }
 
 async function loadApps(silent = false) {
@@ -971,7 +1120,10 @@ async function loadApps(silent = false) {
     appsSig = sig;
     appsLoaded = true;
     if (!silent) appsHint.textContent = '';
-    if (changed) renderApps();
+    if (changed) {
+      renderApps();
+      renderFavApps();
+    }
   } catch (e) {
     if (!silent) appsHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
   } finally {
@@ -991,6 +1143,7 @@ function renderApps() {
     return;
   }
   const tq = tokenQuery();
+  const adbReady = tv?.remote?.mode === 'ADB' && !tv.remote.error && !tv.remote.connecting;
   $('#appsList').replaceChildren(...filtered.map(a => {
     const row = document.createElement('div');
     row.className = 'approw';
@@ -1006,17 +1159,48 @@ function renderApps() {
     const sm = document.createElement('small');
     const meta = [];
     if (a.version) meta.push('v' + a.version);
+    if (a.size > 0) meta.push(mb(a.size));
     if (a.system) meta.push(t('apps_system_tag'));
     meta.push(a.pkg);
     sm.textContent = meta.join(' · ');
     mid.append(b, sm);
     const end = document.createElement('span');
     end.className = 'end';
-    end.append(button(t('open'), 'obtn', () => appAction(a.pkg, 'open')));
+    const star = document.createElement('button');
+    star.type = 'button';
+    const fav = favAppPkgs.includes(a.pkg);
+    star.className = 'apstar' + (fav ? ' on' : '');
+    star.title = t(fav ? 'unpin_app' : 'pin_app');
+    star.setAttribute('aria-label', star.title);
+    star.innerHTML = '<svg class="ic"><use href="#i-star"/></svg>';
+    star.onclick = () => toggleFavApp(a.pkg);
+    end.append(star, button(t('open'), 'obtn', () => appAction(a.pkg, 'open')));
+    const exp = document.createElement('a');
+    exp.className = 'obtn link';
+    exp.href = `/api/apps/${encodeURIComponent(a.pkg)}/export?${tq}`;
+    exp.textContent = t('export_apk');
+    end.append(exp);
+    for (const peer of tv?.peers ?? []) {
+      end.append(button(t('send_to_peer', peer.name), 'obtn', () => sendAppToPeer(a.pkg, peer)));
+    }
+    if (adbReady && !a.self) {
+      end.append(button(t('app_stop'), 'obtn', () => appAction(a.pkg, 'stop')));
+      if (!a.system) end.append(button(t('app_clear_data'), 'obtn danger', () => openAppConfirm(a, 'clear', 'clear_dlg_title', 'clear_dlg_note', 'app_clear_data')));
+    }
     if (!a.system && !a.self) end.append(button(t('uninstall'), 'obtn danger', () => openUninstallConfirm(a)));
     row.append(img, mid, end);
     return row;
   }));
+}
+
+async function sendAppToPeer(pkg, peer) {
+  appsHint.textContent = t('sending_to_peer', peer.name);
+  try {
+    const r = await api(`/api/apps/${encodeURIComponent(pkg)}/send`, { method: 'POST', body: JSON.stringify({ peerUrl: peer.url }) });
+    appsHint.textContent = (await r.json()).result;
+  } catch (e) {
+    appsHint.textContent = e instanceof TypeError ? t('disconnected') : e.message;
+  }
 }
 
 async function appAction(pkg, action) {
@@ -1039,4 +1223,6 @@ appSearch.addEventListener('input', renderApps);
 $('#appsRefresh').onclick = () => loadApps(false);
 
 syncShotCol();
+if (sharedUrlMatch) urlInput.value = sharedUrlMatch;
+if (sharedText) ta.value = sharedText;
 go(startPage ?? (isDesk() ? 'upload' : 'remote'));

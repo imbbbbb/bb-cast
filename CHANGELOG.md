@@ -10,6 +10,25 @@
 
 ### [Unreleased]
 
+### [1.4.0] - 2027-01-02
+
+许可未变化（PolyForm Noncommercial 1.0.0）。
+
+#### 新增
+- **发送链接到电视 & 电视直链下载安装**：在网页「上传」页可直接粘贴 `http://`/`https://` 链接在电视打开；若为 `.apk` / `.apk.1` / `.apks` / `.xapk` / `.apkm` 安装包直链，经电视弹窗确认后由电视直接下载、按架构校验并进入安装流程。
+- **媒体播放控制条**：网页「遥控」页新增 5 键媒体控制条（上一曲 / 快退 / 播放暂停 / 快进 / 下一曲），标准与增强模式均可用，并保持手机端默认一屏显示全部按键。
+- **已保存文件管理**：网页「上传」页新增 `Download/BBCast` 已保存文件列表，支持查看大小、在电视上直接打开或删除普通文件。
+- **应用导出与跨电视互传**：网页「应用」页支持将电视已装应用导出为 `.apk` 或分包 `.apks` 下载到本地；当同局域网存在多台 BB Cast 电视时，可直接将应用推送安装到另一台已发现的电视（严格限定 NSD 局域网发现列表）。
+- **常用应用快捷栏 & 睡眠定时**：可在「应用」页星标常用应用并在「遥控」页顶部一键启动；「遥控」页顶部新增睡眠定时待机按钮（30 / 60 / 90 / 120 分钟或取消）。
+- **ADB 应用管理与体积显示**：「应用」页新增安装包体积展示，在「增强 · ADB 调试」模式下支持对第三方应用执行强行停止与清除数据（含二次确认弹窗）。
+- **访客细粒度权限**：扫码配对的设备默认拥有完整权限；手动输入地址经电视允许的访客设备默认仅允许遥控与远程输入，禁止推送安装与卸载/删除操作，并可在电视「设置 › 已授权设备」中随时一键切换权限。
+- **PWA 系统分享直达 & 本地自动化 API 文档**：PWA 清单新增 `share_target`（手机系统分享菜单可直接将链接或文本发给 BB Cast）；新增中英双语 [docs/API.md](docs/API.md)（含 iOS 快捷指令与 Home Assistant 配置示例）。
+
+#### 安全与工程改进
+- **安装包瘦身近半（12.2 MB → 6.2 MB）**：Release 正式版开启 R8 代码混淆优化与资源压缩，并经全量自动化回归与 JNI 拼音输入法实测验证。
+- **局域网安全加固**：扫码配对成功后立即轮换新配对码使旧截屏自动失效；WebSocket 与状态变更接口增加浏览器 `Origin` 白名单校验；无障碍自动恢复改为仅在 BB Cast 处在前台时触发，消除后台意外弹出 USB 调试授权框的风险。
+- **工程可靠性**：端口避让新增上次成功端口粘性记忆；清理全部 Lint 警告并启用 `warningsAsErrors` 严格门禁；新增 Android TV 模拟器 E2E CI 流水线（`e2e.yml`）与公开机型兼容性矩阵；GitHub Pages 同步流程改为直接监听 Release 发布事件。
+
 ### [1.3.2] - 2027-01-01
 
 许可未变化（PolyForm Noncommercial 1.0.0）。
@@ -147,6 +166,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 Every release states whether the license changed. Versions already released under PolyForm Noncommercial 1.0.0 keep their license.
 
 ### [Unreleased]
+
+### [1.4.0] - 2027-01-02
+
+License unchanged (PolyForm Noncommercial 1.0.0).
+
+#### Added
+- **Send URL to TV & Direct APK Download**: Paste any `http://` or `https://` URL on the Upload tab to open it on the TV; direct package URLs (`.apk`, `.apk.1`, `.apks`, `.xapk`, `.apkm`) prompt for confirmation on the TV, download directly on the TV with ABI validation, and proceed to install.
+- **Media playback controls**: Added a compact 5-key media bar (Previous, Rewind, Play/Pause, Fast Forward, Next) on the Remote tab that works in both Standard and Enhanced modes while keeping mobile controls on a single screen.
+- **Saved files manager**: Browse, open on TV, or delete ordinary files saved in `Download/BBCast/` right from the Upload tab.
+- **App export & TV-to-TV transfer**: Export installed apps from the Apps tab as `.apk` or split `.apks` bundles, or send them directly to another BB Cast TV discovered on the same LAN via NSD.
+- **Favorite apps quick-launch & sleep timer**: Star apps on the Apps tab to pin a quick-launch bar on the Remote tab; added a sleep timer button (30 / 60 / 90 / 120 min) to put the TV into standby automatically.
+- **ADB app actions & app size**: Displays installed APK sizes in the Apps list, plus Force Stop and Clear Data (with confirmation dialog) when using Enhanced · ADB debugging mode.
+- **Fine-grained guest permissions**: QR-paired devices keep full permissions by default, whereas manually TV-approved guests default to remote & typing only (blocking push/install/delete/uninstall) and can be toggled anytime in **Settings › Authorized devices**.
+- **PWA Share Target & Local Automation API docs**: Added Web Share Target support in `manifest.json` so links and text can be shared directly from the phone OS; added bilingual [docs/API.md](docs/API.md) with iOS Shortcuts and Home Assistant examples.
+
+#### Security & Engineering
+- **Nearly 50% smaller APK (12.2 MB → 6.2 MB)**: Enabled R8 minification and resource shrinking for Release builds with full E2E and JNI PinyinIME verification.
+- **LAN security hardening**: QR pairing keys now rotate immediately after each successful scan; added browser `Origin` allowlist checks for WebSocket and state-changing requests; restricted automatic ADB accessibility recovery to foreground sessions to prevent unexpected USB debugging prompts over other apps.
+- **Reliability & CI**: Sticky port preference across restarts; resolved all Lint warnings with `warningsAsErrors = true`; added Android TV emulator E2E workflow (`e2e.yml`) and Verified Devices matrix; updated Pages deployment to trigger directly on Release publication.
 
 ### [1.3.2] - 2027-01-01
 

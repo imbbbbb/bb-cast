@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import dadb.AdbConnectException
@@ -10,6 +11,7 @@ import kotlin.concurrent.thread
  * 遥控方式：标准，或增强（索尼 IP 控制 / 本机 ADB）。
  * 增强模式连不上时不自动退回标准模式：按键直接失败，电视和网页显示原因，提供“重试”或“用标准模式”。
  */
+@SuppressLint("StaticFieldLeak")
 object Remote {
     enum class Mode(val label: Int) { STANDARD(R.string.mode_standard), IRCC(R.string.mode_ircc), ADB(R.string.mode_adb) }
 

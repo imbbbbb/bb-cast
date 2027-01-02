@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
@@ -29,7 +30,9 @@ import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -42,6 +45,7 @@ import io.ktor.server.websocket.webSocket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -114,6 +118,43 @@ class ServerService : Service() {
         /** 正在用 ADB 恢复无障碍时为 true，主界面这段时间不显示“无障碍已关闭” */
         @Volatile var restoringAccessibility = false
 
+        /** 睡眠定时待机目标时间戳（毫秒，0 表示未设置） */
+        @Volatile var sleepAtMs: Long = 0L
+            private set
+        private var sleepJob: Job? = null
+
+        /** 设置或取消睡眠定时待机（minutes <= 0 取消） */
+        fun setSleepTimer(ctx: Context, minutes: Int): Msg = synchronized(lock) {
+            sleepJob?.cancel()
+            sleepJob = null
+            if (minutes <= 0) {
+                sleepAtMs = 0L
+                Clients.broadcast()
+                Diag.log("已取消睡眠定时")
+                return@synchronized Msg(R.string.sleep_cancelled)
+            }
+            val mins = minutes.coerceIn(1, 480)
+            val app = ctx.applicationContext
+            sleepAtMs = System.currentTimeMillis() + mins * 60_000L
+            sleepJob = (scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Default)).launch {
+                delay(mins * 60_000L)
+                synchronized(lock) {
+                    sleepAtMs = 0L
+                    sleepJob = null
+                }
+                Clients.broadcast()
+                try {
+                    Diag.log("睡眠定时到达，执行待机")
+                    Keys.dispatch(app, Key.POWER)
+                } catch (e: Exception) {
+                    Diag.log("睡眠定时待机失败：$e")
+                }
+            }
+            Clients.broadcast()
+            Diag.log("已设定 $mins 分钟后自动待机")
+            Msg(R.string.sleep_set, mins)
+        }
+
         /**
          * 确保 6688 网页引擎处于运行状态（幂等、线程安全）。
          * @param tryForeground 为 true 时顺带拉起前台服务外壳用于常规电视保活；从输入法/无障碍按需恢复时传 false，
@@ -140,15 +181,28 @@ class ServerService : Service() {
             ensureRunning(app, tryForeground = true)
         }
 
+        /** 校验浏览器 Origin 头（纵深防御）：非浏览器客户端无 Origin 放行，有 Origin 时必须同源或本机地址 */
+        internal fun allowedOrigin(origin: String?, localIps: List<String>): Boolean {
+            if (origin.isNullOrEmpty()) return true
+            val uri = try { java.net.URI(origin) } catch (_: Exception) { return false }
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+            val host = uri.host ?: return false
+            return host == "localhost" || host == "127.0.0.1" ||
+                host.equals(Mdns.HOST, ignoreCase = true) || host in localIps
+        }
+
         private fun startEngine(app: Context) = synchronized(lock) {
             if (server != null) return@synchronized
             val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             try {
-                // 优先绑定 6688；若被其他应用占用则依次避让至 8866 / 8888 / 6666，避免用户卡在端口冲突无法排查
+                // 粘性端口：优先上次成功绑定的端口，仅被占用时依次避让至 6688 / 8866 / 8888 / 6666
                 // Ktor CIO 在后台协程里绑定端口，端口被占用时异常抛在那个线程上会让整个进程崩溃，所以先用 ServerSocket 探测
-                val chosen = Net.pickPort()
+                val candidates = Net.candidatePorts(Net.preferredPort(app))
+                val chosen = Net.pickPort(candidates)
                     ?: throw BindException("Address already in use (${Net.PORTS.joinToString()})")
                 Net.port = chosen
+                Net.rememberPort(app, chosen)
                 server = embeddedServer(CIO, port = chosen) {
                     // 手机锁屏、断 Wi-Fi 时连接不会正常关闭，靠 ping 发现并注销：最长 ping 间隔 + 超时 = 9 秒
                     install(WebSockets) {
@@ -160,9 +214,18 @@ class ServerService : Service() {
                         val path = call.request.path()
                         // Host 必须是本机地址或局域网 mDNS 域名（bbcast.local），防止公网 DNS 重绑定
                         val host = call.request.host()
-                        if (host != "localhost" && host != "127.0.0.1" && !host.equals(Mdns.HOST, ignoreCase = true) && host !in Net.localIps()) {
+                        val localIps = Net.localIps()
+                        if (host != "localhost" && host != "127.0.0.1" && !host.equals(Mdns.HOST, ignoreCase = true) && host !in localIps) {
                             Diag.log("拒绝请求 $path：Host 不是本机地址")
                             call.respondText("Host 不被允许", status = HttpStatusCode.Forbidden)
+                            return@intercept finish()
+                        }
+                        // WebSocket 握手与状态变更请求校验 Origin 白名单（防止恶意公网页面跨站连接局域网接口）
+                        val origin = call.request.headers[HttpHeaders.Origin]
+                        val needsOriginCheck = path == "/ws" || call.request.local.method != HttpMethod.Get
+                        if (needsOriginCheck && !allowedOrigin(origin, localIps)) {
+                            Diag.log("拒绝请求 $path：Origin 不被允许")
+                            call.respondText("Origin 不被允许", status = HttpStatusCode.Forbidden)
                             return@intercept finish()
                         }
                         // 页面外壳和配对接口公开，其余接口和实时连接都要设备令牌。
@@ -234,6 +297,9 @@ class ServerService : Service() {
         }
 
         private fun stopEngine() = synchronized(lock) {
+            sleepJob?.cancel()
+            sleepJob = null
+            sleepAtMs = 0L
             scope?.cancel()
             scope = null
             if (server != null) {
@@ -245,8 +311,9 @@ class ServerService : Service() {
             running = false
         }
 
-        /** 无障碍被关掉（如强行停止）或进入 Crashed 未连接状态且调试已打开时，用本机 ADB 自动恢复；失败则保留在自检里提示手动开启 */
+        /** 无障碍被关掉（如强行停止）或进入 Crashed 未连接状态且调试已打开时，仅在 BB Cast 自身界面处在前台时用本机 ADB 自动恢复（避免在外部 App 调键盘时弹出“允许 USB 调试吗？”打扰用户） */
         private fun restoreAccessibility(app: Context) {
+            if (App.topActivity == null) return
             if (Setup.accessibilityOn(app) || restoringAccessibility) return
             // 从没开启过（刚装好）不算“被关掉”，交给首次引导；否则第一次打开就会弹 ADB 授权框（模拟器实测）
             if (!app.getSharedPreferences("bbcast", Context.MODE_PRIVATE).getBoolean("accessibilityEver", false)) return
@@ -314,10 +381,17 @@ class ServerService : Service() {
                 is Auth.Approval.Refused -> call.json(JSONObject().put("reason", call.text(ctx, r.reason)).put("denied", r.reason.id == R.string.pair_denied), HttpStatusCode.Forbidden)
             }
         }
-        // 网页打开时用它确认本地保存或 Cookie 里的令牌是否还有效（设备可能已被移除），顺带回传 token 供 Cookie 恢复 localStorage
+        // 网页打开时用它确认本地保存或 Cookie 里的令牌是否还有效（设备可能已被移除），顺带回传 token 与权限供网页使用
         get("/api/whoami") {
             val d = call.attributes[DeviceKey]
-            call.json(JSONObject().put("name", d.name).put("token", d.token))
+            call.json(JSONObject().put("name", d.name).put("token", d.token).put("canInstall", d.canInstall))
+        }
+        post("/api/sleep") {
+            val raw = call.receiveText().trim()
+            val mins = call.request.queryParameters["minutes"]?.toIntOrNull()
+                ?: if (raw.startsWith("{")) runCatching { JSONObject(raw).optInt("minutes", 0) }.getOrDefault(0) else 0
+            val msg = setSleepTimer(ctx, mins)
+            call.json(JSONObject().put("ok", true).put("sleepAt", sleepAtMs).put("result", call.text(ctx, msg)))
         }
         get("/api/state") {
             call.json(withContext(Dispatchers.IO) { Checks.json(ctx) })
@@ -361,6 +435,7 @@ class ServerService : Service() {
         }
         // 推送：先为一批文件请求电视确认（最多等 60 秒），再逐个上传；安装包自动安装，普通文件落盘到 Download/BBCast/
         post("/api/push") {
+            if (!call.requireInstall(ctx)) return@post
             val arr = JSONObject(call.receiveText()).getJSONArray("files")
             val files = (0 until arr.length()).map { arr.getJSONObject(it) }
                 .map { Pushes.sanitizeFileName(it.getString("name")) to it.getLong("size") }
@@ -374,11 +449,13 @@ class ServerService : Service() {
             }
         }
         post("/api/push/{id}") {
+            if (!call.requireInstall(ctx)) return@post
             val id = call.parameters["id"]!!
             val error = withContext(Dispatchers.IO) { Pushes.receive(id, call.attributes[DeviceKey].token, call.receiveChannel()) }
             if (error == null) call.json(JSONObject()) else call.json(JSONObject().put("reason", call.text(ctx, error)), HttpStatusCode.UnprocessableEntity)
         }
         post("/api/pushes/clear") {
+            if (!call.requireInstall(ctx)) return@post
             Pushes.clear()
             call.json(JSONObject())
         }
@@ -401,6 +478,35 @@ class ServerService : Service() {
             val text = call.receiveText()
             call.textResult(ctx) { it.text(text, composing) }
         }
+        post("/api/open-url") {
+            val url = JSONObject(call.receiveText()).optString("url", "").trim()
+            if (Pushes.isPackageUrl(url)) {
+                if (!call.requireInstall(ctx)) return@post
+                val (ok, msg) = Pushes.downloadUrl(url, call.attributes[DeviceKey])
+                call.json(JSONObject().put("ok", ok).put("mode", "download").put("result", call.text(ctx, msg)),
+                    if (ok) HttpStatusCode.OK else HttpStatusCode.BadRequest)
+            } else {
+                val (ok, msg) = withContext(Dispatchers.Main) { Apps.openUrl(ctx, url) }
+                call.json(JSONObject().put("ok", ok).put("mode", "open").put("result", call.text(ctx, msg)),
+                    if (ok) HttpStatusCode.OK else HttpStatusCode.BadRequest)
+            }
+        }
+        get("/api/files") {
+            val list = withContext(Dispatchers.IO) { PushFiles.listJson(ctx) }
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondText(list.toString(), ContentType.Application.Json)
+        }
+        post("/api/files/open") {
+            val id = JSONObject(call.receiveText()).optString("id", "")
+            val (ok, msg) = withContext(Dispatchers.Main) { PushFiles.open(ctx, id) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
+        }
+        delete("/api/files") {
+            if (!call.requireInstall(ctx)) return@delete
+            val id = call.request.queryParameters["id"].orEmpty()
+            val (ok, msg) = withContext(Dispatchers.IO) { PushFiles.delete(ctx, id) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
+        }
         get("/api/apps") {
             val list = withContext(Dispatchers.IO) { Apps.listJson(ctx) }
             call.response.header(HttpHeaders.CacheControl, "no-store")
@@ -421,7 +527,36 @@ class ServerService : Service() {
             call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
         }
         post("/api/apps/{pkg}/uninstall") {
+            if (!call.requireInstall(ctx)) return@post
             val (ok, msg) = withContext(Dispatchers.Main) { Apps.uninstall(ctx, call.parameters["pkg"]!!) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
+        }
+        post("/api/apps/{pkg}/stop") {
+            if (!call.requireInstall(ctx)) return@post
+            val (ok, msg) = withContext(Dispatchers.IO) { Apps.forceStop(ctx, call.parameters["pkg"]!!) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
+        }
+        post("/api/apps/{pkg}/clear") {
+            if (!call.requireInstall(ctx)) return@post
+            val (ok, msg) = withContext(Dispatchers.IO) { Apps.clearData(ctx, call.parameters["pkg"]!!) }
+            call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
+        }
+        get("/api/apps/{pkg}/export") {
+            val spec = withContext(Dispatchers.IO) { Apps.exportSpec(ctx, call.parameters["pkg"]!!) }
+            if (spec == null) {
+                call.respondText(call.text(ctx, Msg(R.string.apps_not_found)), status = HttpStatusCode.NotFound)
+                return@get
+            }
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.response.header(HttpHeaders.ContentDisposition, ContentDisposition.Attachment.withParameter("filename", spec.fileName).toString())
+            call.respondOutputStream(ContentType.parse(spec.contentType)) {
+                spec.writeTo(this)
+            }
+        }
+        post("/api/apps/{pkg}/send") {
+            if (!call.requireInstall(ctx)) return@post
+            val peerUrl = JSONObject(call.receiveText()).optString("peerUrl", "")
+            val (ok, msg) = withContext(Dispatchers.IO) { Apps.sendToPeer(ctx, call.parameters["pkg"]!!, peerUrl) }
             call.json(JSONObject().put("ok", ok).put("result", call.text(ctx, msg)))
         }
         get("/api/screenshot") {
@@ -445,6 +580,13 @@ class ServerService : Service() {
 
         private suspend fun ApplicationCall.json(o: JSONObject, status: HttpStatusCode = HttpStatusCode.OK) =
             respondText(o.toString(), ContentType.Application.Json, status)
+
+        private suspend fun ApplicationCall.requireInstall(ctx: Context): Boolean {
+            if (attributes[DeviceKey].canInstall) return true
+            val reason = text(ctx, Msg(R.string.guest_no_install))
+            json(JSONObject().put("ok", false).put("reason", reason).put("result", reason), HttpStatusCode.Forbidden)
+            return false
+        }
 
         private fun ApplicationCall.setAuthCookies(token: String, cid: String) {
             response.cookies.append(name = "bbcast_token", value = token, maxAge = 31536000L, path = "/", extensions = mapOf("SameSite" to "Lax"))

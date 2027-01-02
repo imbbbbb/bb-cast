@@ -20,8 +20,8 @@ android {
         applicationId = "com.bbcast.tv"
         minSdk = 28
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.3.2"
+        versionCode = 44
+        versionName = "1.4.0"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         // 在线升级按顺序尝试的版本文件地址（逗号分隔：优先项目官网同源直链，失败回退 GitHub Releases）；本地测试用 -Pbbcast.updateUrl=… 覆盖
         val updateUrl = providers.gradleProperty("bbcast.updateUrl").orNull
@@ -40,9 +40,30 @@ android {
                 keyPassword = keystore.getProperty("password")
             }
         }
-        buildTypes {
-            release { signingConfig = signingConfigs.getByName("release") }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
+    }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        // 外部依赖/SDK 版本升级提醒与非 ARM TV 目标规则不作为门禁阻断
+        disable += setOf(
+            "AndroidGradlePluginVersion",
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "OldTargetApi",
+            "ChromeOsAbiSupport",
+            "IconMissingDensityFolder",
+            "MonochromeLauncherIcon",
+        )
     }
 
     externalNativeBuild {

@@ -80,6 +80,28 @@ class MdnsAuthTest {
         assertEquals(8888, Net.pickPort { it != 6688 && it != 8866 })
         assertEquals(6666, Net.pickPort { it == 6666 })
         assertEquals(null, Net.pickPort { false })
+        // 粘性端口优先
+        assertEquals(listOf(8866, 6688, 8888, 6666), Net.candidatePorts(8866))
+        assertEquals(listOf(6688, 8866, 8888, 6666), Net.candidatePorts(9999))
+    }
+
+    @Test
+    fun validatesBrowserOrigins() {
+        val ips = listOf("192.168.50.127")
+        assertTrue(ServerService.allowedOrigin(null, ips))
+        assertTrue(ServerService.allowedOrigin("http://192.168.50.127:6688", ips))
+        assertTrue(ServerService.allowedOrigin("http://bbcast.local:6688", ips))
+        assertTrue(ServerService.allowedOrigin("http://localhost:16688", ips))
+        assertFalse(ServerService.allowedOrigin("https://evil.example.com", ips))
+        assertFalse(ServerService.allowedOrigin("javascript://192.168.50.127", ips))
+    }
+
+    @Test
+    fun resolvesGuestInstallPermissionDefaults() {
+        assertTrue(Auth.resolveCanInstall("qr", null))
+        assertFalse(Auth.resolveCanInstall("tv", null))
+        assertTrue(Auth.resolveCanInstall("tv", true))
+        assertFalse(Auth.resolveCanInstall("qr", false))
     }
 
     @Test

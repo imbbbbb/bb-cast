@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 设置页。左侧导航：遥控方式、IP 控制（仅索尼）、输入法、已授权设备、自检与诊断、重新引导、关于 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_screen"
@@ -44,7 +45,8 @@
             android:layout_height="match_parent"
             android:layout_marginStart="13dp"
             android:layout_weight="1"
-            android:clipToPadding="false">
+            android:clipToPadding="false"
+            tools:ignore="NestedWeights">
 
             <!-- 四周留足内边距并允许画进去，里面两层也不裁切：获得焦点的控件放大 1.04 倍，撑满宽度的卡片或按钮
                  不会超出容器被裁平圆角；ScrollView 本身照常裁切滚动区外内容 -->
@@ -111,6 +113,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:paddingStart="13dp"
+                    android:paddingEnd="13dp"
                     android:text="@string/set_regen_note"
                     android:textColor="#FF8E8E93"
                     android:textSize="11sp" />

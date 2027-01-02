@@ -1,40 +1,33 @@
 package com.bbcast.tv
 
-import android.app.Activity
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
 import android.os.Build
-import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import android.os.SystemClock
-import android.provider.MediaStore
-import android.provider.OpenableColumns
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.zip.ZipFile
+import kotlin.concurrent.thread
 
 /**
  * 推送安装包与文件：网页先为一批项目请求确认 → 电视弹窗确认 → 网页逐个流式上传 →
@@ -42,6 +35,7 @@ import java.util.zip.ZipFile
  * 普通文件流式保存到 Download/BBCast/ → 记录结果。
  * 记录保存在 files/pushes.json，主界面和网页都显示它。
  */
+@SuppressLint("StaticFieldLeak")
 object Pushes {
     private const val ACTION_CONFIRM_INSTALL = "android.content.pm.action.CONFIRM_INSTALL"
 
@@ -64,7 +58,7 @@ object Pushes {
     }
 
     private class Push(
-        val id: String, val name: String, val size: Long, val from: String, val time: Long,
+        val id: String, val name: String, var size: Long, val from: String, val time: Long,
         var status: Status, var note: Msg = NO_NOTE,
         var pkg: String = "", var version: Long = 0, var session: Int = -1,
         var kind: Kind = Kind.APK,
@@ -94,6 +88,7 @@ object Pushes {
      * 备注存文案的资源名和参数（资源名在不同版本之间稳定），读出来按当前语言显示；存下来的备注参数都是 %s。
      * 0.13.0 及以前的记录只有中文的 note，原样显示（用户数据迁移）
      */
+    @SuppressLint("DiscouragedApi")
     private fun loadNote(o: JSONObject): Msg {
         if (!o.has("noteKey")) return Msg(R.string.raw, o.getString("note"))
         val args = o.getJSONArray("noteArgs").let { a -> Array<Any>(a.length()) { a.getString(it) } }
@@ -352,87 +347,29 @@ object Pushes {
     }
 
     private suspend fun receiveFile(p: Push, input: ByteReadChannel): Msg? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = app.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, p.name)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/BBCast")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return finish(p, Msg(R.string.push_save_failed, "MediaStore"))
-            try {
-                (resolver.openOutputStream(uri) ?: throw IOException("无法写入目标文件")).use { out ->
-                    streamTo(p, input, out)
-                }
-                synchronized(this) {
-                    if (p.status == Status.FAILED) {
-                        resolver.delete(uri, null, null)
-                        return p.note
-                    }
-                }
-                resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                val actualName = resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0) else null
-                } ?: p.name
-                val savedPath = "Download/BBCast/$actualName"
-                synchronized(this) {
-                    p.status = Status.SAVED
-                    p.note = Msg(R.string.push_saved_to, savedPath)
-                    changed()
-                }
-                Diag.log("已保存文件 ${p.name} → $savedPath")
-                return null
-            } catch (e: IOException) {
-                resolver.delete(uri, null, null)
-                Diag.log("保存文件 ${p.name} 失败：$e")
-                return finish(p, Msg(if (e.message.orEmpty().contains("ENOSPC")) R.string.push_storage_full else R.string.push_interrupted))
-            }
-        }
-        // Android 9 (API 28)：无需运行时存储权限，写入应用外部 Download 目录（Android 9 文件管理器与播放器可直接读取）
-        val root = File(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: File(app.filesDir, "Download"), "BBCast").apply { mkdirs() }
-        val dst = uniqueFile(root, p.name)
-        val tmp = File(root, ".${p.id}.part")
-        try {
-            tmp.outputStream().use { out -> streamTo(p, input, out) }
-            synchronized(this) {
-                if (p.status == Status.FAILED) {
-                    tmp.delete()
-                    return p.note
-                }
-            }
-            if (!tmp.renameTo(dst)) {
-                tmp.copyTo(dst, overwrite = true)
-                tmp.delete()
-            }
-            val savedPath = "Android/data/${app.packageName}/files/Download/BBCast/${dst.name}"
+        return try {
+            val savedPath = PushFiles.saveStream(
+                app = app,
+                id = p.id,
+                name = p.name,
+                isCancelled = { synchronized(this) { p.status == Status.FAILED } },
+                writeTo = { out -> streamTo(p, input, out) },
+            ) ?: return synchronized(this) { p.note }
             synchronized(this) {
                 p.status = Status.SAVED
                 p.note = Msg(R.string.push_saved_to, savedPath)
                 changed()
             }
             Diag.log("已保存文件 ${p.name} → $savedPath")
-            return null
+            null
         } catch (e: IOException) {
-            tmp.delete()
-            dst.delete()
             Diag.log("保存文件 ${p.name} 失败：$e")
-            return finish(p, Msg(if (e.message.orEmpty().contains("ENOSPC")) R.string.push_storage_full else R.string.push_interrupted))
+            finish(p, when {
+                e.message == "MediaStore" -> Msg(R.string.push_save_failed, "MediaStore")
+                e.message.orEmpty().contains("ENOSPC") -> Msg(R.string.push_storage_full)
+                else -> Msg(R.string.push_interrupted)
+            })
         }
-    }
-
-    private fun uniqueFile(dir: File, name: String): File {
-        var f = File(dir, name)
-        if (!f.exists()) return f
-        val dot = name.lastIndexOf('.')
-        val stem = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var n = 1
-        while (f.exists()) {
-            f = File(dir, "$stem ($n)$ext")
-            n++
-        }
-        return f
     }
 
     private fun receiveSplit(p: Push, archive: File): Msg? {
@@ -591,6 +528,123 @@ object Pushes {
             changed()
         }
         return reason
+    }
+
+    internal fun isPackageUrl(rawUrl: String): Boolean {
+        val path = try { URI(rawUrl.trim()).path.orEmpty() } catch (_: Exception) { return false }
+        val seg = sanitizeFileName(path.substringAfterLast('/'))
+        return classify(seg) != Kind.FILE
+    }
+
+    /** 电视直接下载远程 APK/分包链接：先探测文件名与大小，经电视确认弹窗同意后在后台流式下载并走原有校验与安装流程 */
+    suspend fun downloadUrl(rawUrl: String, device: Auth.Device): Pair<Boolean, Msg> {
+        val uri = try { URI(rawUrl.trim()) } catch (_: Exception) { return false to Msg(R.string.url_invalid) }
+        val scheme = uri.scheme?.lowercase()
+        if ((scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()) return false to Msg(R.string.url_invalid)
+        var rawName = uri.path.orEmpty().substringAfterLast('/').ifBlank { "download.apk" }
+        var size = -1L
+        runCatching {
+            val head = (URL(rawUrl.trim()).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = 8000
+                readTimeout = 8000
+                setRequestProperty("User-Agent", "BB-Cast")
+            }
+            if (head.responseCode in 200..299) {
+                size = head.contentLengthLong
+                val cd = head.getHeaderField("Content-Disposition").orEmpty()
+                val m = Regex("filename=\"?([^\";]+)\"?").find(cd)
+                if (m != null) rawName = m.groupValues[1]
+            }
+            head.disconnect()
+        }
+        val name = sanitizeFileName(rawName).let { if (classify(it) == Kind.FILE) "$it.apk" else it }
+        val reqSize = if (size > 0) size else 1L
+        when (val r = request(listOf(name to reqSize), device)) {
+            is Request.Refused -> return false to r.reason
+            is Request.Accepted -> {
+                val id = r.ids.first()
+                thread {
+                    val p = synchronized(this) {
+                        list.firstOrNull { it.id == id && it.status == Status.QUEUED }?.also {
+                            it.status = Status.UPLOADING
+                            it.note = Msg(R.string.push_uploading, 0)
+                            changed()
+                        }
+                    } ?: return@thread
+                    val f = apkFile(p.id)
+                    try {
+                        val conn = (URL(rawUrl.trim()).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 10_000
+                            readTimeout = 30_000
+                            setRequestProperty("User-Agent", "BB-Cast")
+                        }
+                        try {
+                            if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
+                            val total = conn.contentLengthLong
+                            var done = 0L
+                            var lastAt = 0L
+                            conn.inputStream.use { inp ->
+                                f.outputStream().use { out ->
+                                    val buf = ByteArray(128 * 1024)
+                                    while (true) {
+                                        if (synchronized(this) { p.status == Status.FAILED }) {
+                                            f.delete()
+                                            return@thread
+                                        }
+                                        val n = inp.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                        done += n
+                                        val now = SystemClock.elapsedRealtime()
+                                        if (now - lastAt >= 500) {
+                                            lastAt = now
+                                            synchronized(this) {
+                                                if (total > 0) p.size = total else p.size = done
+                                                p.received = done
+                                                p.note = if (total > 0) Msg(R.string.push_uploading, (done * 100 / total).toInt().coerceAtMost(99))
+                                                else Msg(R.string.push_downloading_size, Ui.mb(done))
+                                                Clients.broadcast()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            synchronized(this) { p.size = done; p.received = done }
+                        } finally {
+                            conn.disconnect()
+                        }
+                        if (p.kind == Kind.SPLIT) {
+                            receiveSplit(p, f)
+                            return@thread
+                        }
+                        val info = app.packageManager.getPackageArchiveInfo(f.path, 0)
+                        if (info == null) {
+                            f.delete()
+                            finish(p, Msg(R.string.push_not_apk))
+                            return@thread
+                        }
+                        checkAbi(apkAbis(f), Build.SUPPORTED_ABIS.asList())?.let { mismatch ->
+                            f.delete()
+                            finish(p, mismatch)
+                            return@thread
+                        }
+                        synchronized(this) {
+                            if (p.status == Status.FAILED) { f.delete(); return@thread }
+                            p.pkg = info.packageName
+                            p.version = info.longVersionCode
+                            p.status = Status.WAITING
+                            p.note = Msg(R.string.push_waiting_install_queue)
+                            commitNext()
+                        }
+                    } catch (e: IOException) {
+                        f.delete()
+                        finish(p, if (e.message.orEmpty().contains("ENOSPC")) Msg(R.string.push_storage_full) else Msg(R.string.url_download_failed, e.message ?: "IO"))
+                    }
+                }
+                return true to Msg(R.string.url_downloading, name)
+            }
+        }
     }
 
     /**
@@ -931,121 +985,4 @@ object Pushes {
                 .put("session", it.session).put("kind", it.kind.name)
         }).toString())
     }
-}
-
-class InstallReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) {
-        try {
-            val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
-            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-            if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Pushes.onResult(session, status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
-                return
-            }
-            @Suppress("DEPRECATION")
-            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-            if (confirm == null) {
-                Pushes.onResult(session, PackageInstaller.STATUS_FAILURE, "Missing EXTRA_INTENT")
-                return
-            }
-            Pushes.confirm(session, confirm)
-            // 安装确认页没弹出来时，记录会一直停在“等待安装确认”；2 秒后看一眼前台，记进日志便于排查
-            Handler(Looper.getMainLooper()).postDelayed({
-                Diag.log("安装确认页：前台 ${BbAccessibilityService.instance?.foregroundPackage ?: "未知（无障碍未开启）"}")
-            }, 2000)
-        } catch (e: Exception) {
-            Diag.log("InstallReceiver 处理安装回调异常：$e")
-        }
-    }
-}
-
-/** 透明无界面桥接页：为缺失 CONFIRM_INSTALL 的定制 ROM 拉起 ACTION_VIEW 安装器并在关闭返回后回收状态 */
-class InstallBridgeActivity : Activity() {
-    internal var pushId = ""
-    private var launched = false
-    private var left = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        pushId = intent.getStringExtra("id") ?: run { finish(); return }
-        Pushes.bridge = this
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        pushId = intent.getStringExtra("id") ?: run { finish(); return }
-        launched = false
-        left = false
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (!launched) {
-            launched = true
-            val uri = Uri.Builder().scheme("content").authority("$packageName.apk").appendPath("$pushId.apk").build()
-            val view = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            try {
-                startActivity(view)
-            } catch (e: Exception) {
-                Pushes.onViewFinished(pushId, e)
-                finish()
-            }
-            return
-        }
-        if (left) {
-            Pushes.onViewFinished(pushId, null)
-            finish()
-        }
-    }
-
-    override fun onPause() {
-        if (launched) left = true
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        if (Pushes.bridge === this) Pushes.bridge = null
-        super.onDestroy()
-    }
-}
-
-/** 零依赖只读 ContentProvider：仅将 cache/push/<id>.apk 暴露给通过 URI 临时授权的系统安装器 */
-class ApkProvider : ContentProvider() {
-    override fun onCreate() = true
-
-    private fun resolve(uri: Uri): File {
-        val name = uri.lastPathSegment ?: throw FileNotFoundException("$uri")
-        if (!name.matches(Regex("[A-Za-z0-9-]+\\.apk"))) throw FileNotFoundException(name)
-        val root = File(context!!.cacheDir, "push").canonicalFile
-        val f = File(root, name).canonicalFile
-        if (f.parentFile != root || !f.isFile) throw FileNotFoundException(name)
-        return f
-    }
-
-    override fun getType(uri: Uri) = "application/vnd.android.package-archive"
-
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if (mode != "r") throw SecurityException("Read-only provider")
-        return ParcelFileDescriptor.open(resolve(uri), ParcelFileDescriptor.MODE_READ_ONLY)
-    }
-
-    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
-        val f = resolve(uri)
-        val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        val row = Array<Any?>(cols.size) { i ->
-            when (cols[i]) {
-                OpenableColumns.DISPLAY_NAME -> Pushes.displayName(f.name)
-                OpenableColumns.SIZE -> f.length()
-                else -> null
-            }
-        }
-        return MatrixCursor(cols, 1).apply { addRow(row) }
-    }
-
-    override fun insert(uri: Uri, values: ContentValues?): Uri = throw UnsupportedOperationException()
-    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
 }

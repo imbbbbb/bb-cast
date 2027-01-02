@@ -37,6 +37,8 @@ data class TvState(
     val abis: List<String>,
     /** 已安装应用列表变更版本号，网页应用页据此按需无闪烁刷新 */
     val appsGen: Int,
+    /** 睡眠定时待机目标时间戳（毫秒），0 表示未开启 */
+    val sleepAt: Long = 0L,
 ) {
     data class FeatureStatus(val id: String, val name: String, val state: Checks.State, val note: String)
 
@@ -50,6 +52,7 @@ data class TvState(
         .put("sdk", android.os.Build.VERSION.SDK_INT)
         .put("abis", JSONArray(abis))
         .put("appsGen", appsGen)
+        .put("sleepAt", sleepAt)
         .put("imeIsOurs", imeIsOurs)
         .put("imeName", imeName)
         .put("accessibilityOn", accessibilityOn)
@@ -88,6 +91,7 @@ data class TvState(
                 Peers.list(),
                 android.os.Build.SUPPORTED_ABIS.asList(),
                 Apps.generation,
+                ServerService.sleepAtMs,
             )
         }
     }

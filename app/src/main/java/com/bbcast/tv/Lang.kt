@@ -1,5 +1,6 @@
 package com.bbcast.tv
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import java.util.Locale
@@ -49,6 +50,7 @@ object Lang {
     private val contexts = ConcurrentHashMap<String, Context>()
 
     /** 按网页语言取资源用的 Context（资源目录是 values、values-b+zh+Hans、values-b+zh+Hant、values-ja、values-ko） */
+    @SuppressLint("AppBundleLocaleChanges")
     fun ctx(base: Context, lang: String): Context = contexts.getOrPut(lang) {
         val locale = when (lang) {
             "zh-CN" -> Locale.forLanguageTag("zh-Hans-CN")

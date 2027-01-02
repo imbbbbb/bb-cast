@@ -80,5 +80,11 @@ class PushAppsTest {
         assertFalse(Apps.validPkg("../etc/passwd"))
         assertFalse(Apps.validPkg("com.foo;rm -rf"))
         assertFalse(Apps.validPkg(""))
+
+        assertTrue(Pushes.isPackageUrl("https://example.com/dl/app-1.0.apk"))
+        assertTrue(Pushes.isPackageUrl("https://example.com/dl/bundle.apks?token=abc"))
+        assertTrue(Pushes.isPackageUrl("http://192.168.1.2/foo.xapk"))
+        assertFalse(Pushes.isPackageUrl("https://example.com/watch?v=123"))
+        assertFalse(Pushes.isPackageUrl("not a url"))
     }
 }

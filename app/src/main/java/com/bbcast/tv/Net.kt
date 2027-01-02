@@ -13,18 +13,33 @@ import java.net.SocketException
 object Net {
     /** 默认端口优先 6688；仅被占用时依次自动避让至备用端口 */
     val PORTS = intArrayOf(6688, 8866, 8888, 6666)
+    private const val PREF_LAST_PORT = "lastPort"
 
     /** 当前实际监听的端口（默认 6688） */
     @Volatile var port: Int = PORTS[0]
 
-    fun pickPort(probe: (Int) -> Boolean = { p ->
+    /** 粘性端口：读取上次成功绑定的端口，避免冲突应用反复启停导致端口在 6688 与备用端口间来回跳变 */
+    fun preferredPort(ctx: Context): Int =
+        ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE).getInt(PREF_LAST_PORT, PORTS[0])
+
+    fun rememberPort(ctx: Context, p: Int) {
+        if (p in PORTS) ctx.getSharedPreferences("bbcast", Context.MODE_PRIVATE).edit().putInt(PREF_LAST_PORT, p).apply()
+    }
+
+    /** 构造探测顺序：优先上次成功的粘性端口，再按默认顺序补齐其余候选端口 */
+    fun candidatePorts(preferred: Int = PORTS[0]): List<Int> = buildList {
+        if (preferred in PORTS) add(preferred)
+        for (p in PORTS) if (p !in this) add(p)
+    }
+
+    fun pickPort(candidates: List<Int> = PORTS.toList(), probe: (Int) -> Boolean = { p ->
         try {
             ServerSocket(p).close()
             true
         } catch (_: BindException) {
             false
         }
-    }): Int? = PORTS.firstOrNull(probe)
+    }): Int? = candidates.firstOrNull(probe)
 
     /** 本机局域网 IPv4 地址，没有网络时为空 */
     fun ip(): String = localIps().firstOrNull() ?: ""

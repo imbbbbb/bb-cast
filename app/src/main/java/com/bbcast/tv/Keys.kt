@@ -30,6 +30,12 @@ enum class Key(val code: Int, val ircc: String?, val label: Int) {
     // 网页输入面板的“退格”“回车”：发给电视上获得焦点的输入框
     DEL(KeyEvent.KEYCODE_DEL, null, R.string.k_del),
     ENTER(KeyEvent.KEYCODE_ENTER, null, R.string.k_enter),
+    // 媒体播放控制：走 AudioManager.dispatchMediaKeyEvent，标准与增强模式均可用
+    MEDIA_PREV(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Prev", R.string.k_media_prev),
+    MEDIA_REW(KeyEvent.KEYCODE_MEDIA_REWIND, "Rewind", R.string.k_media_rew),
+    MEDIA_PLAY_PAUSE(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Pause", R.string.k_media_play),
+    MEDIA_FF(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, "Forward", R.string.k_media_ff),
+    MEDIA_NEXT(KeyEvent.KEYCODE_MEDIA_NEXT, "Next", R.string.k_media_next),
 }
 
 object Keys {
@@ -44,7 +50,8 @@ object Keys {
         fun ime() = (BbIme.instance ?: throw KeyFailed(Msg(R.string.ime_not_current))).sendKey(key.code).let { Lang.log(it) }
         return when (key) {
             Key.BACK, Key.HOME -> a11y().globalAction(key)
-            Key.VOL_UP, Key.VOL_DOWN, Key.MUTE, Key.SETTINGS -> system(ctx, key)
+            Key.VOL_UP, Key.VOL_DOWN, Key.MUTE, Key.SETTINGS,
+            Key.MEDIA_PREV, Key.MEDIA_REW, Key.MEDIA_PLAY_PAUSE, Key.MEDIA_FF, Key.MEDIA_NEXT -> system(ctx, key)
             Key.DEL, Key.ENTER -> ime()
             else -> when {
                 Remote.mode() != Remote.Mode.STANDARD -> Remote.send(key)
@@ -67,6 +74,10 @@ object Keys {
                 ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: ActivityNotFoundException) {
                 throw KeyFailed(Msg(R.string.no_settings_page))
+            }
+            Key.MEDIA_PREV, Key.MEDIA_REW, Key.MEDIA_PLAY_PAUSE, Key.MEDIA_FF, Key.MEDIA_NEXT -> {
+                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key.code))
+                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key.code))
             }
             else -> throw KeyFailed(Msg(R.string.key_no_system_api, key.name))
         }
@@ -106,6 +117,12 @@ object Adb {
         val ime = "${ctx.packageName}/.BbIme"
         return run(ctx, "ime enable $ime && ime set $ime")
     }
+
+    /** 增强 ADB 模式下强行停止指定应用（调用方已校验合法包名且排除自身） */
+    fun forceStop(ctx: Context, pkg: String): String = run(ctx, "am force-stop $pkg")
+
+    /** 增强 ADB 模式下清除指定应用数据与缓存（调用方已校验非自身、非系统应用） */
+    fun clearApp(ctx: Context, pkg: String): String = run(ctx, "pm clear $pkg")
 
     /** 强行停止或进程异常退出会导致无障碍被关闭或标为 Crashed；已授权 ADB 时自动恢复（保留其他已开启的服务） */
     fun enableAccessibility(ctx: Context): String {

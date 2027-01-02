@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="a11y_desc">Used to control the TV from your phone (D-pad, OK, Back), show push confirmations, and take screenshots. BB Cast does not collect or upload any screen content.</string>
     <string name="mode_standard">Standard</string>
     <string name="mode_ircc">IP control</string>
@@ -79,7 +79,7 @@
     <string name="chk_mem">System memory</string>
     <string name="chk_cpu">App CPU</string>
     <string name="chk_clients">Connected</string>
-    <string name="chk_clients_n">%1$d device(s)</string>
+    <string name="chk_clients_n" tools:ignore="PluralsCandidate">%1$d device(s)</string>
     <string name="grp_permissions">Permissions</string>
     <string name="grp_channels">Key channels</string>
     <string name="grp_others">Other</string>
@@ -112,7 +112,7 @@
     <string name="push_busy">The TV is confirming another push; try again later</string>
     <string name="push_waiting_tv">Waiting for TV confirmation</string>
     <string name="push_prompt_one">Receive %1$s?</string>
-    <string name="push_prompt_many">Receive %1$d install packages?</string>
+    <string name="push_prompt_many" tools:ignore="PluralsCandidate">Receive %1$d install packages?</string>
     <string name="push_prompt_sub">%1$s · from %2$s</string>
     <string name="push_prompt_accept">Receive and install</string>
     <string name="push_queued">Queued</string>
@@ -197,7 +197,7 @@
     <string name="stat_enhanced_connecting">Enhanced mode · Connecting</string>
     <string name="stat_enhanced_connected">Enhanced mode · Connected</string>
     <string name="stat_no_clients">No devices yet</string>
-    <string name="stat_clients">%1$d device(s) connected</string>
+    <string name="stat_clients" tools:ignore="PluralsCandidate">%1$d device(s) connected</string>
     <string name="stat_scan_left">Scan the QR code</string>
     <string name="pill_ime">Remote input paused: default input method isn\'t BB Cast</string>
     <string name="pill_a11y">Accessibility service is off: push confirmations, screenshots, Back and Home are paused</string>
@@ -289,7 +289,7 @@
     <string name="g_allow">Allow</string>
     <string name="g_no_settings_page">This TV doesn\'t have this settings page. From a computer, connect to the TV with ADB and run:\n%1$s</string>
     <string name="btn_reject">Reject</string>
-    <string name="chk_summary">%1$d / %2$d features available</string>
+    <string name="chk_summary" tools:ignore="PluralsCandidate">%1$d / %2$d features available</string>
     <string name="no_settings_page">This TV doesn\'t have a matching settings page</string>
     <string name="btn_prev">Previous</string>
     <string name="g_step">Step %1$d of %2$d · You can continue even if this isn\'t set up yet — finish it later from the home screen or settings</string>
@@ -307,6 +307,35 @@
     <string name="ime_popup_explicit">Press OK to show</string>
     <string name="ime_popup_auto">Auto-show on focus</string>
     <string name="ime_popup_note">Prevents the keyboard from popping up as you move past text fields; remote phone typing still works anytime.</string>
+    <string name="k_media_prev">Previous</string>
+    <string name="k_media_rew">Rewind</string>
+    <string name="k_media_play">Play / Pause</string>
+    <string name="k_media_ff">Fast forward</string>
+    <string name="k_media_next">Next</string>
+    <string name="url_invalid">Enter a valid http:// or https:// link</string>
+    <string name="url_opened">Opened link on TV</string>
+    <string name="url_no_app">No app on the TV can open this link</string>
+    <string name="url_downloading">TV started downloading %1$s</string>
+    <string name="url_download_failed">Download failed: %1$s</string>
+    <string name="push_downloading_size">Downloading %1$s</string>
+    <string name="files_not_found">File not found</string>
+    <string name="files_opened">Opened file on TV</string>
+    <string name="files_no_app">No app on the TV can open this file</string>
+    <string name="files_deleted">File deleted</string>
+    <string name="peer_not_found">TV not found on local network</string>
+    <string name="peer_auth_failed">Not authorized on %1$s</string>
+    <string name="peer_send_failed">Send failed: %1$s</string>
+    <string name="peer_sent">Sent to %1$s</string>
+    <string name="guest_no_install">Guest access only (remote &amp; typing). Allow installs in TV Settings › Authorized devices.</string>
+    <string name="dev_perm_full">Can install</string>
+    <string name="dev_perm_guest">Remote only</string>
+    <string name="apps_need_adb">Requires Enhanced · ADB debugging mode</string>
+    <string name="apps_self_forbidden">Cannot run this action on BB Cast itself</string>
+    <string name="apps_system_forbidden">Cannot clear data of a system app</string>
+    <string name="apps_stopped">App force-stopped</string>
+    <string name="apps_cleared">App data cleared</string>
+    <string name="sleep_set">Standby scheduled in %1$d min</string>
+    <string name="sleep_cancelled">Sleep timer cancelled</string>
     <string name="kb_lang">中/EN</string>
     <string name="kb_space">Space</string>
     <string name="main_scan">Scan to connect</string>
@@ -368,8 +397,8 @@
     <string name="push_abi_32_on_64">32-bit only; incompatible with this 64-bit-only TV</string>
     <string name="push_abi_mismatch">Incompatible ABI (%1$s only)</string>
     <string name="push_empty_file">Empty files are not supported</string>
-    <string name="push_prompt_many_files">Receive %1$d files?</string>
-    <string name="push_prompt_many_items">Receive %1$d items?</string>
+    <string name="push_prompt_many_files" tools:ignore="PluralsCandidate">Receive %1$d files?</string>
+    <string name="push_prompt_many_items" tools:ignore="PluralsCandidate">Receive %1$d items?</string>
     <string name="push_prompt_accept_file">Receive</string>
     <string name="push_save_failed">Save failed: %1$s</string>
     <string name="push_saved_to">Saved to %1$s</string>
@@ -381,7 +410,7 @@
     <string name="apps_uninstall_system">System apps cannot be uninstalled</string>
     <string name="apps_uninstall_shown">Uninstall confirmation shown on TV</string>
     <string name="apps_need_a11y_or_fg">Accessibility is off and BB Cast is not in the foreground; open BB Cast on the TV or enable Accessibility first</string>
-    <string name="chk_cpu_val">%1$s · %2$d cores</string>
+    <string name="chk_cpu_val" tools:ignore="PluralsCandidate">%1$s · %2$d cores</string>
     <string name="main_mdns_hint">or open %1$s</string>
     <string name="push_installed_toast">Installed %1$s</string>
     <string name="update_checking_btn">Checking…</string>

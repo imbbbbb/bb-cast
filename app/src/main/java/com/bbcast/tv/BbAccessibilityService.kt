@@ -1,6 +1,7 @@
 package com.bbcast.tv
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -236,7 +237,9 @@ class BbAccessibilityService : AccessibilityService() {
                 y = Ui.dp(context, 20f)
             })
         }.also { badge = it }
-        b.text = "${lctx.getString(key.label)} · $from"
+        @SuppressLint("SetTextI18n")
+        fun setBadgeText() { b.text = "${lctx.getString(key.label)} · $from" }
+        setBadgeText()
         b.animate().cancel()
         b.alpha = 1f
         b.removeCallbacks(hideBadge)
@@ -454,6 +457,8 @@ class BbAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        /** 仅在服务连接期间持有引用，onUnbind/onDestroy 时清空 */
+        @SuppressLint("StaticFieldLeak")
         @Volatile var instance: BbAccessibilityService? = null
         @Volatile private var activeActivityPromptDismiss: (() -> Unit)? = null
 
@@ -469,6 +474,7 @@ class BbAccessibilityService : AccessibilityService() {
          * 无障碍不可用（如部分三星容器系统）且 BB Cast 自身界面处在前台时，回退在当前前台 Activity 内弹窗。
          * 默认焦点在第一个按钮，60 秒无人操作或按返回算拒绝（false）；载体断开/离开前台返回 null。
          */
+        @SuppressLint("ClickableViewAccessibility")
         suspend fun showPrompt(icon: Int, iconColors: IntArray, title: String, detail: String, yes: String): Boolean? =
             suspendCancellableCoroutine { cont ->
                 val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -599,7 +605,7 @@ class BbAccessibilityService : AccessibilityService() {
                     val tick = object : Runnable {
                         override fun run() {
                             if (left == 0) return finish(false)
-                            countdown.text = left.toString()
+                            countdown.text = String.format(java.util.Locale.US, "%d", left)
                             left--
                             handler.postDelayed(this, 1000)
                         }
