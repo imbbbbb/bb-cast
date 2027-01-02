@@ -32,7 +32,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug -Pbbcast.abiFilters=x86
       - name: Install Playwright Chromium
         working-directory: tools
         run: npm ci && npx playwright install --with-deps chromium
